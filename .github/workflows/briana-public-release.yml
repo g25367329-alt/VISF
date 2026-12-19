@@ -1,0 +1,92 @@
+name: Publish Briana Complete v8
+on:
+  push:
+    branches: [briana-complete-public-v8]
+    paths: ['.github/workflows/briana-public-release.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: fxceless/bbc-mods
+          ref: 0fb42c4b734c1c37f537e707c4c77f1c588618e5
+          path: upstream
+      - name: Download exact validated v8 binaries
+        uses: actions/download-artifact@v4
+        with:
+          name: BBC-Mods-0.7.58-Briana-Complete-v8-Windows-x64
+          path: validated
+          run-id: 50555132194
+          github-token: ${{ github.token }}
+      - name: Verify binaries and patch, stage release archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import hashlib, struct, shutil, zipfile
+          expected = {
+              'bbc_mods.dll':'68d8fa891d2e5c8928629d5573dcf430d965825ca56bf068447403d1c2898e84',
+              'salon_plus.dll':'279dbb197a610bad147d0006f5afc34e3efbced0a03dadbd67a46fbcc6861bbb',
+          }
+          patch=Path('patches/brianna-v0.7.58.patch').read_bytes().replace(b'\r\n',b'\n')
+          assert hashlib.sha256(patch).hexdigest()=='70c67de6f0383befc6282bbade9c7da42e3464396f778a243f6f85b8faffb117'
+          assert Path('validated/brianna-v0.7.58.patch').read_bytes().replace(b'\r\n',b'\n')==patch
+          dist=Path('dist'); dist.mkdir()
+          target=dist/'BBC-Mods-0.7.58-Briana-Complete-v8-Windows-x64.zip'
+          with zipfile.ZipFile(target,'w',zipfile.ZIP_DEFLATED,compresslevel=9) as z:
+              for n,h in expected.items():
+                  data=(Path('validated')/n).read_bytes()
+                  assert hashlib.sha256(data).hexdigest()==h,n
+                  pe=struct.unpack_from('<I',data,0x3c)[0]
+                  assert data[:2]==b'MZ' and data[pe:pe+4]==b'PE\x00\x00' and struct.unpack_from('<H',data,pe+4)[0]==0x8664,n
+                  z.writestr('mods/'+n if n=='salon_plus.dll' else n,data)
+              z.writestr('brianna-v0.7.58.patch',patch)
+              z.write('README.md','README.md')
+              z.write('Briana/BUILD.md','BUILD.md')
+              z.write('Briana/briana-ui.ini','briana-ui.ini')
+              z.write('upstream/LICENSE','LICENSE')
+              z.writestr('SHA256.txt',''.join(h+'  '+('mods/' if n=='salon_plus.dll' else '')+n+'\n' for n,h in expected.items()))
+          with zipfile.ZipFile(target) as z: assert z.testzip() is None
+          PY
+      - name: Archive complete corresponding patched source
+        working-directory: upstream
+        shell: bash
+        run: |
+          set -euo pipefail
+          git apply --check ../patches/brianna-v0.7.58.patch
+          git apply ../patches/brianna-v0.7.58.patch
+          git diff --check
+          git add -A
+          tree=$(git write-tree)
+          git archive --format=zip --prefix=Briana-Complete-v8-source/ "$tree" > ../dist/Briana-Complete-v8-source.zip
+      - name: Generate checksums and verify archive contents
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import zipfile
+          with zipfile.ZipFile('dist/Briana-Complete-v8-source.zip') as z:
+              assert z.testzip() is None
+              assert 'Briana-Complete-v8-source/LICENSE' in z.namelist()
+              assert 'Briana-Complete-v8-source/src/pause_entries/briana_images.rs' in z.namelist()
+              assert 'Briana-Complete-v8-source/mods/undress-wardrobe/src/swap/identity.rs' in z.namelist()
+          PY
+          (cd dist && sha256sum *.zip > SHA256SUMS.txt && cat SHA256SUMS.txt)
+      - name: Publish public prerelease without changing the existing latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh release create briana-complete-v8 dist/*.zip dist/SHA256SUMS.txt \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Briana Complete v8 | BBC Mods 0.7.58 | Windows x64" \
+            --notes-file Briana/RELEASE-NOTES.md --prerelease --latest=false
+          gh release view briana-complete-v8 --repo "$GITHUB_REPOSITORY" --json url,tagName,isDraft,isPrerelease,assets
