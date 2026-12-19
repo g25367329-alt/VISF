@@ -29,15 +29,19 @@ jobs:
       - name: Build Windows x64 DLL
         working-directory: upstream
         run: cargo build --release --manifest-path payload/Cargo.toml
+      - name: Build Salon Plus for Briana
+        working-directory: upstream
+        run: cargo build --release --manifest-path mods/salon-plus/Cargo.toml --target-dir salon-target
       - name: Stage artifact plus source patch
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force dist
           Copy-Item upstream/payload/target/release/bbc_mods.dll dist/
+          Copy-Item upstream/salon-target/release/salon_plus.dll dist/
           Copy-Item patches/brianna-v0.7.58.patch dist/
-          Get-FileHash dist/bbc_mods.dll -Algorithm SHA256 | Format-List | Out-File dist/SHA256.txt
+          Get-FileHash dist/bbc_mods.dll,dist/salon_plus.dll -Algorithm SHA256 | Format-List | Out-File dist/SHA256.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: BBC-Mods-0.7.58-Brianna-Preview-Windows-x64
+          name: BBC-Mods-0.7.58-Briana-Wardrobe-v4-Windows-x64
           path: dist/
           if-no-files-found: error
