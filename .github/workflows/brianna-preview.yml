@@ -1,0 +1,43 @@
+name: Brianna 0.7.58 preview
+on:
+  push:
+    branches: [brianna-v0758-preview]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: fxceless/bbc-mods
+          ref: 0fb42c4b734c1c37f537e707c4c77f1c588618e5
+          path: upstream
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Apply exact-version patch
+        working-directory: upstream
+        shell: bash
+        run: |
+          git apply --check ../patches/brianna-v0.7.58.patch
+          git apply ../patches/brianna-v0.7.58.patch
+          git diff --check
+      - name: Test Character Swap
+        working-directory: upstream
+        run: cargo test --lib --manifest-path mods/undress-wardrobe/Cargo.toml
+      - name: Build Windows x64 DLL
+        working-directory: upstream
+        run: cargo build --release --manifest-path payload/Cargo.toml
+      - name: Stage artifact plus source patch
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist
+          Copy-Item upstream/payload/target/release/bbc_mods.dll dist/
+          Copy-Item patches/brianna-v0.7.58.patch dist/
+          Get-FileHash dist/bbc_mods.dll -Algorithm SHA256 | Format-List | Out-File dist/SHA256.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BBC-Mods-0.7.58-Brianna-Preview-Windows-x64
+          path: dist/
+          if-no-files-found: error
