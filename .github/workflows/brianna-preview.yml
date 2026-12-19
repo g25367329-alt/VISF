@@ -1,7 +1,7 @@
-name: Briana Identity v6
+name: Briana Name v7
 on:
   push:
-    branches: [briana-identity-v6]
+    branches: [briana-name-v7]
   workflow_dispatch:
 permissions:
   contents: read
@@ -45,6 +45,6 @@ jobs:
           Get-FileHash dist/bbc_mods.dll,dist/salon_plus.dll -Algorithm SHA256 | Format-List | Out-File dist/SHA256.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: BBC-Mods-0.7.58-Briana-Identity-v6-Windows-x64
+          name: BBC-Mods-0.7.58-Briana-Name-v7-Windows-x64
           path: dist/
           if-no-files-found: error
