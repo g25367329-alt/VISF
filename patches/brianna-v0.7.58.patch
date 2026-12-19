@@ -99,11 +99,208 @@ index 5c0a68b..f6e1528 100644
                  Some(ProtagSlot::Mandy)
              } else if worn_items.iter().any(|&it| it == VICKI_BODYUPPERS || it == VICKI_BODYLOWERS) {
                  Some(ProtagSlot::Vicky)
+diff --git a/mods/undress-wardrobe/src/swap/identity.rs b/mods/undress-wardrobe/src/swap/identity.rs
+new file mode 100644
+index 0000000..498c743
+--- /dev/null
++++ b/mods/undress-wardrobe/src/swap/identity.rs
+@@ -0,0 +1,183 @@
++//! Optional identity presentation and native speech experiment. No external audio or game
++//! assets are created. Only the local player's unpinned, non-scripted speech is eligible.
++use super::{mem, settings, wears};
++use std::sync::Mutex;
++use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering};
++
++const PLAY: usize = 0x0179_9f00;
++const BANK: usize = 0x025a_ce60;
++// Complete instructions: push rsi, push rdi, push rbx, sub rsp, imm8.
++const PLAY_ENTRY: &[u8] = &[0x56,0x57,0x53,0x48,0x83,0xec,0x20];
++const BANK_ENTRY: &[u8] = &[0x56,0x57,0x53,0x48,0x83,0xec,0x40];
++const PLAYER: usize = 0x0ab5_6e38;
++const VOICE: usize = 0x118;
++const CONTEXT: usize = 0x130;
++const PINNED: usize = 0x48;
++const SCRIPT: usize = 0x19b;
++const INVALID_SLOT: u32 = 0x1ffff;
++
++static BASE: AtomicUsize = AtomicUsize::new(0);
++static ORIG: AtomicUsize = AtomicUsize::new(0);
++static NAME_ON: AtomicBool = AtomicBool::new(true);
++static VOICE_ON: AtomicBool = AtomicBool::new(false);
++static LOGS: AtomicU32 = AtomicU32::new(0);
++// Actual explicit voice values observed on the native cs_briana NPC. Multiple voices for the
++// same context mark it ambiguous. In-memory only; stale guesses are not persisted.
++static OBSERVED: Mutex<Vec<(u32,u32)>> = Mutex::new(Vec::new());
++static CACHE: Mutex<Vec<(u32,Option<u32>)>> = Mutex::new(Vec::new());
++
++#[link(name = "kernel32")]
++unsafe extern "system" {
++    fn GetCurrentProcess() -> isize;
++    fn WriteProcessMemory(process: isize, address: *mut u8, buffer: *const u8, size: usize, written: *mut usize) -> i32;
++}
++
++fn write_voice(addr: usize, value: u32) -> bool {
++    let mut n = 0usize;
++    let bytes = value.to_le_bytes();
++    unsafe { WriteProcessMemory(GetCurrentProcess(), addr as *mut u8, bytes.as_ptr(), 4, &mut n) != 0 && n == 4 }
++}
++
++fn name_gate() -> bool {
++    NAME_ON.load(Ordering::Relaxed) && !settings::restore() && wears::status(0) == wears::READY
++}
++
++fn note(msg: &str) {
++    if LOGS.fetch_add(1, Ordering::Relaxed) < 120 { super::log(msg); }
++}
++
++fn joaat(s: &str) -> u32 {
++    let mut h = 0u32;
++    for b in s.bytes() {
++        h = h.wrapping_add(b.to_ascii_lowercase() as u32);
++        h = h.wrapping_add(h << 10);
++        h ^= h >> 6;
++    }
++    h = h.wrapping_add(h << 3);
++    h ^= h >> 11;
++    h.wrapping_add(h << 15)
++}
++
++fn bank_valid(base: usize, voice: u32, context: u32) -> bool {
++    if voice == 0 || context == 0 { return false; }
++    let mut id = u32::MAX;
++    let f: unsafe extern "win64" fn(*mut u32, *const u32, *const u32) =
++        unsafe { std::mem::transmute(base + BANK) };
++    unsafe { f(&mut id, &voice, &context) };
++    id != 0 && id < 0xffff_fffd
++}
++
++// The actual audSpeech model/voice assignment is not known. These are explicitly experimental
++// name-derived candidates, and are tried only if the game's own bank resolver accepts the context.
++fn named_voice(mut is_valid: impl FnMut(u32) -> bool) -> Option<u32> {
++    ["briana", "briana_01", "cs_briana"]
++        .into_iter().map(joaat).find(|&v| is_valid(v))
++}
++
++fn remember(context: u32, voice: u32) {
++    if context == 0 || voice == 0 { return; }
++    if let Ok(mut map) = OBSERVED.try_lock() {
++        if let Some(e) = map.iter_mut().find(|e| e.0 == context) {
++            if e.1 != voice { e.1 = 0; }
++        } else if map.len() < 256 {
++            map.push((context,voice));
++            note(&format!("identity: native Briana NPC voice={voice:#010x} context={context:#010x}"));
++        }
++    }
++}
++
++fn candidate(base: usize, context: u32) -> Option<u32> {
++    let observed = OBSERVED.try_lock().ok()?.iter().find(|e| e.0 == context).copied();
++    if let Some((_,voice)) = observed {
++        return bank_valid(base,voice,context).then_some(voice);
++    }
++    if let Ok(cache) = CACHE.try_lock() {
++        if let Some((_,v)) = cache.iter().find(|e| e.0 == context) { return *v; }
++    }
++    let v = named_voice(|v| bank_valid(base,v,context));
++    if let Ok(mut cache) = CACHE.try_lock() {
++        if cache.len() < 512 { cache.push((context,v)); }
++    }
++    note(&format!("identity: voice bank candidate for context={context:#010x}: {v:?}"));
++    v
++}
++
++fn eligible(pinned: u32, scripted: u8, context: u32) -> bool {
++    pinned == INVALID_SLOT && scripted == 0 && context != 0
++}
++
++unsafe extern "win64" fn speech(ped: usize, params: *mut u8, handle: *mut u8) -> i32 {
++    type F = unsafe extern "win64" fn(usize,*mut u8,*mut u8)->i32;
++    let orig: F = unsafe { std::mem::transmute(ORIG.load(Ordering::Acquire)) };
++    let base = BASE.load(Ordering::Relaxed);
++    let p = params as usize;
++    if p < 0x10000 || ped < 0x10000 || settings::restore() {
++        return unsafe { orig(ped, params, handle) };
++    }
++    let Some(record) = mem::u64(ped + 0x20) else { return unsafe { orig(ped,params,handle) }; };
++    let key = mem::u64(record as usize + 0x60);
++    if key == Some(settings::BRIANA_KEY) {
++        if let (Some(ctx),Some(v)) = (mem::u32(p+CONTEXT),mem::u32(p+VOICE)) { remember(ctx,v); }
++        return unsafe { orig(ped,params,handle) };
++    }
++    if !VOICE_ON.load(Ordering::Relaxed) || key != Some(0x6b13_b6b4_3f95_9856)
++        || mem::u64(base+PLAYER) != Some(ped as u64) || !crate::wardrobe::player_is_briana(ped) {
++        return unsafe { orig(ped,params,handle) };
++    }
++    let (Some(slot),Some(script),Some(ctx),Some(old)) =
++        (mem::u32(p+PINNED),mem::u8(p+SCRIPT),mem::u32(p+CONTEXT),mem::u32(p+VOICE))
++    else { return unsafe { orig(ped,params,handle) }; };
++    if !eligible(slot,script,ctx) { return unsafe { orig(ped,params,handle) }; }
++    let Some(v) = candidate(base,ctx).filter(|&v| v != old) else { return unsafe { orig(ped,params,handle) }; };
++    if !write_voice(p+VOICE,v) { return unsafe { orig(ped,params,handle) }; }
++    let rc = unsafe { orig(ped,params,handle) };
++    // Undo only our temporary override, without overwriting an engine-side change.
++    if mem::u32(p+VOICE) == Some(v) && !write_voice(p+VOICE,old) {
++        VOICE_ON.store(false,Ordering::Relaxed);
++        note("identity: failed to restore speech parameter; experimental voice disabled");
++    }
++    note(&format!("identity: attempted Briana voice={v:#010x} context={ctx:#010x}, rc={rc:#x}"));
++    rc
++}
++
++pub(super) fn install(base: usize) {
++    use bbc_mods::switches::{Switch,register};
++    bbc_mods::pause_entries::set_briana_name_gate(name_gate);
++    register(Switch {
++        group:"Briana Identity",key:"briana.identity.name",label:"Briana interface name",
++        help:"Replace exact standalone Lucia name labels with Briana. Does not change dialogue text or localization files.",
++        get:||NAME_ON.load(Ordering::Relaxed),set:|on|NAME_ON.store(on,Ordering::Relaxed),
++    });
++    let mut a=[0u8;7]; let mut b=[0u8;7];
++    if !mem::bytes(base+PLAY,&mut a) || a.as_slice()!=PLAY_ENTRY
++        || !mem::bytes(base+BANK,&mut b) || b.as_slice()!=BANK_ENTRY {
++        super::log("identity: unsupported speech code; voice left unchanged");
++        return;
++    }
++    BASE.store(base,Ordering::Relaxed);
++    if let Err(e)=bbc_mods::host::detour(base+PLAY,PLAY_ENTRY,speech as *const () as usize,&ORIG) {
++        super::log(&format!("identity: speech hook unavailable: {e}"));
++        return;
++    }
++    register(Switch {
++        group:"Briana Identity",key:"briana.identity.voice",label:"Briana ambient voice (experimental)",
++        help:"Try a bank verified for the current unpinned, non-scripted speech context. Off by default. No matching bank means original voice.",
++        get:||VOICE_ON.load(Ordering::Relaxed),set:|on|VOICE_ON.store(on,Ordering::Relaxed),
++    });
++    super::log("identity: native speech experiment installed, disabled by default");
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    #[test] fn only_eligible_ambient() {
++        assert!(eligible(INVALID_SLOT,0,123));
++        assert!(!eligible(42,0,123));
++        assert!(!eligible(INVALID_SLOT,1,123));
++        assert!(!eligible(INVALID_SLOT,0,0));
++    }
++    #[test] fn named_candidates_require_bank_validation() {
++        assert_eq!(named_voice(|_|false),None);
++        assert_eq!(named_voice(|x|x==joaat("briana_01")),Some(joaat("briana_01")));
++    }
++}
 diff --git a/mods/undress-wardrobe/src/swap/mod.rs b/mods/undress-wardrobe/src/swap/mod.rs
-index 11abee6..c2c92d2 100644
+index 11abee6..560cda0 100644
 --- a/mods/undress-wardrobe/src/swap/mod.rs
 +++ b/mods/undress-wardrobe/src/swap/mod.rs
-@@ -55,7 +55,7 @@ const GROUP: &str = "Undress";
+@@ -18,6 +18,7 @@ mod hook;
+ mod mem;
+ pub mod settings;
+ mod wears;
++mod identity;
+ 
+ use std::io::Write;
+ use std::sync::Mutex;
+@@ -55,7 +56,7 @@ const GROUP: &str = "Undress";
  
  /// For Undress: the model key of the character Lucia plays as (0 = Lucia herself).
  pub fn lucia_plays_as() -> u64 {
@@ -112,7 +309,7 @@ index 11abee6..c2c92d2 100644
  }
  
  /// For Undress: put Lucia-as-Vicki on Vicki's look 0x738ab724 (her nude model's outfit) for this session.
-@@ -85,10 +85,6 @@ pub fn load_wardrobe_pack(pack: u8) {
+@@ -85,10 +86,6 @@ pub fn load_wardrobe_pack(pack: u8) {
      wears::load_wardrobe_pack(pack);
  }
  
@@ -123,9 +320,11 @@ index 11abee6..c2c92d2 100644
  pub fn install(base: usize) {
      if !wears::code_ready(base) {
          tracing::warn!("character swap: the game's code is not where this mod knows it (another game version?): mod off");
-@@ -103,18 +99,26 @@ pub fn install(base: usize) {
+@@ -102,19 +99,28 @@ pub fn install(base: usize) {
+         log(&format!("the hooks were NOT placed, the mod stays off: {e}"));
          return;
      }
++    identity::install(base);
      use bbc_mods::switches::{Choice, register_choice};
 -    let help_lead = "Play as this character: their face, body and hair, with the lead's own moves, phone and missions. They wear the lead's clothes from the wardrobe and shops; Undress takes them off.";
      register_choice(Choice {
@@ -159,7 +358,7 @@ index 11abee6..c2c92d2 100644
      let _ = std::thread::Builder::new().name("character-swap".into()).spawn(|| {
          loop {
              std::thread::sleep(std::time::Duration::from_secs(1));
-@@ -123,6 +127,6 @@ pub fn install(base: usize) {
+@@ -123,6 +129,6 @@ pub fn install(base: usize) {
              }
          }
      });
@@ -502,7 +701,7 @@ index e29bd3d..21358ca 100644
          }
          let batch: Vec<Step> = back.into_iter().map(|piece| Step { piece, add: true }).collect();
 diff --git a/mods/undress-wardrobe/src/wardrobe.rs b/mods/undress-wardrobe/src/wardrobe.rs
-index 48136a4..176b746 100644
+index 48136a4..460e262 100644
 --- a/mods/undress-wardrobe/src/wardrobe.rs
 +++ b/mods/undress-wardrobe/src/wardrobe.rs
 @@ -1092,7 +1092,8 @@ fn load_pins_from_disk(character: &str) -> Vec<Pin> {
@@ -523,7 +722,7 @@ index 48136a4..176b746 100644
      let loaded = load_pins_from_disk(who);
      let now = ms() as u64;
      let has_pins = !loaded.is_empty();
-@@ -1170,6 +1172,85 @@ pub(crate) fn on_character_swapped() {
+@@ -1170,6 +1172,90 @@ pub(crate) fn on_character_swapped() {
      arm_saved_pins_for_active_character("character swapped");
  }
  
@@ -550,6 +749,11 @@ index 48136a4..176b746 100644
 +
 +fn briana_identity(cur: &[WornPiece]) -> bool {
 +    [0x711c_e662, 0x806b_7d17, 0x2d33_8191].iter().all(|id| cur.iter().any(|w| w.item == *id))
++}
++
++/// Identity voice guard: only the player with Briana's actual live appearance.
++pub(crate) fn player_is_briana(ped: usize) -> bool {
++    player_ped() == Some(ped) && on_lucias_model(ped) && briana_identity(&worn(ped))
 +}
 +
 +fn briana_slot_path(slot: usize) -> Option<PathBuf> {
@@ -609,7 +813,7 @@ index 48136a4..176b746 100644
  /// Called by `swap::wears::outfit_entered` whenever ANY ped of Lucia's model is dressed.
  /// Records non-player peds (e.g. the safehouse wardrobe preview/clone ped) so wardrobe previews
  /// and equips update the onscreen ped in front of the wardrobe camera as well as `player_ped()`,
-@@ -1455,6 +1536,16 @@ pub(crate) fn in_shop_or_wardrobe(now: u64) -> bool {
+@@ -1455,6 +1541,16 @@ pub(crate) fn in_shop_or_wardrobe(now: u64) -> bool {
      STATE.try_lock().is_ok_and(|st| st.in_wardrobe)
  }
  
@@ -626,7 +830,7 @@ index 48136a4..176b746 100644
  pub(crate) fn item_def_exists(item: u32) -> bool {
      let b = BASE.load(Ordering::Relaxed);
      if b == 0 {
-@@ -2634,6 +2725,7 @@ fn ensure_own_nipples(cur: &[WornPiece], steps: &mut Vec<Step>) {
+@@ -2634,6 +2730,7 @@ fn ensure_own_nipples(cur: &[WornPiece], steps: &mut Vec<Step>) {
                  (VICKI_STAGE_SKIN, SLOT_VICKI_STAGE_SKIN),
              ]
          }
@@ -634,7 +838,7 @@ index 48136a4..176b746 100644
          _ => &[(LUCIA_NIPPLES, SLOT_BODYNIPPLES)],
      };
      for &(item, slot) in required {
-@@ -2657,6 +2749,7 @@ fn ensure_own_nipples(cur: &[WornPiece], steps: &mut Vec<Step>) {
+@@ -2657,6 +2754,7 @@ fn ensure_own_nipples(cur: &[WornPiece], steps: &mut Vec<Step>) {
  fn build_target_steps(ped: usize, target: &[WornPiece], _topless: bool) -> Vec<Step> {
      let cur = worn(ped);
      let mut steps = Vec::new();
@@ -642,7 +846,7 @@ index 48136a4..176b746 100644
      // 1. Remove currently worn clothing pieces that are not in `target` (matching exact variant).
      for p in &cur {
          if FULL_OUTFIT_STRIP.contains(&p.slot)
-@@ -2736,6 +2829,7 @@ fn pin_has_new_native(pin: &Pin, cur: &[WornPiece]) -> bool {
+@@ -2736,6 +2834,7 @@ fn pin_has_new_native(pin: &Pin, cur: &[WornPiece]) -> bool {
  fn build_pin_steps(ped: usize, pins: &[Pin], yield_tab: NativeTab) -> Vec<Step> {
      let cur = worn(ped);
      let mut steps: Vec<Step> = Vec::new();
@@ -650,7 +854,7 @@ index 48136a4..176b746 100644
      for pin in pins {
          // Yield cleanly while browsing a conflicting native wardrobe tab on `preview_ped` (e.g.
          // hovering Denim Shorts in Bottoms while a Bikini Bottom is pinned). Never skip active
-@@ -2779,6 +2873,7 @@ fn work(now: u64) {
+@@ -2779,6 +2878,7 @@ fn work(now: u64) {
          return;
      };
      if !on_lucias_model(ped) {
@@ -658,7 +862,7 @@ index 48136a4..176b746 100644
          let mut st = STATE.lock().unwrap_or_else(|e| e.into_inner());
          st.on_mv_tab = false;
          st.preview_dirty = false;
-@@ -2791,6 +2886,8 @@ fn work(now: u64) {
+@@ -2791,6 +2891,8 @@ fn work(now: u64) {
          return;
      }
  
@@ -667,7 +871,7 @@ index 48136a4..176b746 100644
      // 1. Expand pending preview/commit/restore action once required item defs are loaded,
      //    re-apply pinned mix-and-match Mandy/Vicki pieces when native wardrobe tabs rebuild the ped,
      //    and restore persisted pins cleanly after game restart / save load / character swap.
-@@ -3000,15 +3097,23 @@ fn work(now: u64) {
+@@ -3000,15 +3102,23 @@ fn work(now: u64) {
              let due = st.reapply_pins_at.unwrap_or(now);
              if now >= due && now.saturating_sub(st.last_reapply_ms) >= 200 {
                  let p_cur = worn(ped);
@@ -695,7 +899,7 @@ index 48136a4..176b746 100644
                      let elapsed = now.saturating_sub(st.restore_since_ms);
                      if !all_ready && elapsed < 15_000 {
                          if !st.restore_pack_asked || elapsed % 2000 < 350 {
-@@ -3019,6 +3124,11 @@ fn work(now: u64) {
+@@ -3019,6 +3129,11 @@ fn work(now: u64) {
                          more_work = true;
                      } else {
                          st.reapply_pins_at = None;
@@ -707,7 +911,7 @@ index 48136a4..176b746 100644
                          update_native_baseline(&mut st, &p_cur);
                          let steps = build_pin_steps(ped, &st.pins, NativeTab::Unknown);
                          if !steps.is_empty() && st.restore_attempts < 6 {
-@@ -3039,10 +3149,11 @@ fn work(now: u64) {
+@@ -3039,10 +3154,11 @@ fn work(now: u64) {
                              st.last_restored_ped = ped;
                              RESTORE_PENDING.store(false, Ordering::Release);
                              wlog(format!(
@@ -721,7 +925,7 @@ index 48136a4..176b746 100644
                      }
                  }
              } else {
-@@ -3166,7 +3277,7 @@ pub fn install(base: usize) {
+@@ -3166,7 +3282,7 @@ pub fn install(base: usize) {
          group: "Undress",
          key: "wardrobe.mv_tab",
          label: "Mandy & Vicki Wardrobe Tab",
@@ -730,7 +934,7 @@ index 48136a4..176b746 100644
          get: || MV_TAB_ON.load(Ordering::Relaxed),
          set: |on| {
              MV_TAB_ON.store(on, Ordering::Relaxed);
-@@ -3175,6 +3286,25 @@ pub fn install(base: usize) {
+@@ -3175,6 +3291,25 @@ pub fn install(base: usize) {
              }
          },
      });
@@ -756,7 +960,7 @@ index 48136a4..176b746 100644
      tracing::info!("wardrobe: installed ('Mandy and Vicki' safehouse tab, {} entries)", MV_CATALOG.len());
  }
  
-@@ -3182,6 +3312,19 @@ pub fn install(base: usize) {
+@@ -3182,6 +3317,19 @@ pub fn install(base: usize) {
  mod tests {
      use super::*;
  
@@ -776,3 +980,72 @@ index 48136a4..176b746 100644
      #[test]
      fn pins_ini_roundtrip_preserves_other_characters() {
          let mandy_pins = vec![
+diff --git a/src/pause_entries.rs b/src/pause_entries.rs
+index 1522c66..f1afd29 100644
+--- a/src/pause_entries.rs
++++ b/src/pause_entries.rs
+@@ -956,6 +956,54 @@ pub fn set_label(hash: u32, text: Option<&'static std::ffi::CStr>) {
+     }
+ }
+ 
++// Optional name alias supplied by the Duo character module. Only exact, standalone
++// name labels are eligible; never rewrite substrings, dialogue sentences or IDs.
++static BRIANA_NAME_GATE: std::sync::OnceLock<fn() -> bool> = std::sync::OnceLock::new();
++static BRIANA_ALIAS_LOGS: AtomicU32 = AtomicU32::new(0);
++
++pub fn set_briana_name_gate(gate: fn() -> bool) {
++    let _ = BRIANA_NAME_GATE.set(gate);
++}
++
++fn briana_alias_bytes(bytes: &[u8; 6]) -> Option<&'static std::ffi::CStr> {
++    match bytes {
++        b"Lucia\0" => Some(c"Briana"),
++        b"LUCIA\0" => Some(c"BRIANA"),
++        b"lucia\0" => Some(c"briana"),
++        _ => None,
++    }
++}
++
++#[cfg(test)]
++mod briana_name_tests {
++    use super::*;
++    #[test]
++    fn exact_name_only() {
++        assert_eq!(briana_alias_bytes(b"Lucia\0").unwrap().to_bytes(), b"Briana");
++        assert_eq!(briana_alias_bytes(b"LUCIA\0").unwrap().to_bytes(), b"BRIANA");
++        assert!(briana_alias_bytes(b"Lucia:").is_none());
++        assert!(briana_alias_bytes(b"Jason\0").is_none());
++    }
++}
++
++fn briana_name_alias(ptr: *const c_char, hash: u32) -> *const c_char {
++    if ptr.is_null() || !BRIANA_NAME_GATE.get().is_some_and(|gate| gate()) {
++        return ptr;
++    }
++    use windows_sys::Win32::System::Diagnostics::Debug::ReadProcessMemory;
++    use windows_sys::Win32::System::Threading::GetCurrentProcess;
++    let mut bytes = [0u8; 6];
++    let mut count = 0usize;
++    let ok = unsafe { ReadProcessMemory(GetCurrentProcess(), ptr.cast(), bytes.as_mut_ptr().cast(), 6, &mut count) };
++    if ok == 0 || count != 6 { return ptr; }
++    if let Some(name) = briana_alias_bytes(&bytes) {
++        if BRIANA_ALIAS_LOGS.fetch_add(1, Ordering::Relaxed) < 40 {
++            tracing::info!("identity: exact standalone name alias hash={hash:#010x}");
++        }
++        name.as_ptr()
++    } else { ptr }
++}
++
+ unsafe extern "system" fn hook_text_lookup(ctx: *mut c_void, hash: u32, flag: u32) -> *const c_char {
+     if let Some(m) = DYN_LABELS.get()
+         && let Ok(d) = m.try_lock()
+@@ -976,7 +1024,8 @@ unsafe extern "system" fn hook_text_lookup(ctx: *mut c_void, hash: u32, flag: u3
+     }
+     type Orig = unsafe extern "system" fn(*mut c_void, u32, u32) -> *const c_char;
+     let orig: Orig = unsafe { std::mem::transmute(ORIG_TEXT_LOOKUP.load(Ordering::Acquire)) };
+-    unsafe { orig(ctx, hash, flag) }
++    let ret = unsafe { orig(ctx, hash, flag) };
++    briana_name_alias(ret, hash)
+ }
+ 
+ /// `page host enter slot` (ticks every frame while a page is up).
