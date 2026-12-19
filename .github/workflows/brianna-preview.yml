@@ -1,7 +1,7 @@
-name: Brianna 0.7.58 preview
+name: Jason and Briana Duo v5
 on:
   push:
-    branches: [brianna-v0758-preview]
+    branches: [briana-jason-duo-v5]
   workflow_dispatch:
 permissions:
   contents: read
@@ -42,6 +42,6 @@ jobs:
           Get-FileHash dist/bbc_mods.dll,dist/salon_plus.dll -Algorithm SHA256 | Format-List | Out-File dist/SHA256.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: BBC-Mods-0.7.58-Briana-Wardrobe-v4-Windows-x64
+          name: BBC-Mods-0.7.58-Jason-Briana-Duo-v5-Windows-x64
           path: dist/
           if-no-files-found: error
