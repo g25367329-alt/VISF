@@ -101,10 +101,10 @@ index 5c0a68b..f6e1528 100644
                  Some(ProtagSlot::Vicky)
 diff --git a/mods/undress-wardrobe/src/swap/identity.rs b/mods/undress-wardrobe/src/swap/identity.rs
 new file mode 100644
-index 0000000..977be5f
+index 0000000..149bd28
 --- /dev/null
 +++ b/mods/undress-wardrobe/src/swap/identity.rs
-@@ -0,0 +1,27 @@
+@@ -0,0 +1,31 @@
 +//! Name presentation only. The voice and all gameplay systems remain native.
 +use super::settings;
 +use std::sync::atomic::{AtomicBool, Ordering};
@@ -127,9 +127,13 @@ index 0000000..977be5f
 +        get: || NAME_ON.load(Ordering::Relaxed),
 +        set: |on| NAME_ON.store(on, Ordering::Relaxed),
 +    });
++    match bbc_mods::pause_entries::install_briana_images(base) {
++        Ok(()) => super::log("identity v8: UI image loader installed (only explicit mappings)"),
++        Err(e) => super::log(&format!("identity v8: UI image loader unavailable: {e}")),
++    }
 +    match bbc_mods::pause_entries::install_briana_name_resolver(base) {
-+        Ok(()) => super::log("identity v7: cached UI name resolver installed; original voice unchanged"),
-+        Err(e) => super::log(&format!("identity v7: cached UI resolver unavailable: {e}; plain lookup only; original voice unchanged")),
++        Ok(()) => super::log("identity v8: cached UI name resolver installed; original voice unchanged"),
++        Err(e) => super::log(&format!("identity v8: cached UI resolver unavailable: {e}; plain lookup only; original voice unchanged")),
 +    }
 +}
 diff --git a/mods/undress-wardrobe/src/swap/mod.rs b/mods/undress-wardrobe/src/swap/mod.rs
@@ -820,10 +824,19 @@ index 48136a4..176b746 100644
      fn pins_ini_roundtrip_preserves_other_characters() {
          let mandy_pins = vec![
 diff --git a/src/pause_entries.rs b/src/pause_entries.rs
-index 1522c66..36af2fe 100644
+index 1522c66..d92c1bc 100644
 --- a/src/pause_entries.rs
 +++ b/src/pause_entries.rs
-@@ -956,6 +956,156 @@ pub fn set_label(hash: u32, text: Option<&'static std::ffi::CStr>) {
+@@ -19,6 +19,8 @@ use std::ffi::{c_char, c_void};
+ use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicUsize, Ordering};
+ 
+ use crate::switches;
++mod briana_images;
++pub fn install_briana_images(base: usize) -> Result<(), String> { briana_images::install(base) }
+ 
+ // the Xbox title build 1.0.2.1 `mainCRTStartup` signature (verified before accepting chained host hooks).
+ const TITLE_ENTRY_RVA: usize = 0x056A_1EC8;
+@@ -956,17 +958,251 @@ pub fn set_label(hash: u32, text: Option<&'static std::ffi::CStr>) {
      }
  }
  
@@ -849,6 +862,16 @@ index 1522c66..36af2fe 100644
 +    let end = bytes.iter().position(|&b| b == 0)?;
 +    match std::str::from_utf8(&bytes[..end]).ok()? {
 +        "Lucia" => Some(c"Briana"),
++        "Lucia Caminos" => Some(c"Briana"),
++        "LUCIA CAMINOS" => Some(c"BRIANA"),
++        "lucia caminos" => Some(c"briana"),
++        "Лусия Каминос" => Some(c"Бриана"),
++        "ЛУСИЯ КАМИНОС" => Some(c"БРИАНА"),
++        "лусия каминос" => Some(c"бриана"),
++        "Lucia:" => Some(c"Briana:"),
++        "LUCIA:" => Some(c"BRIANA:"),
++        "Лусия:" => Some(c"Бриана:"),
++        "ЛУСИЯ:" => Some(c"БРИАНА:"),
 +        "LUCIA" => Some(c"BRIANA"),
 +        "lucia" => Some(c"briana"),
 +        "Jason and Lucia" => Some(c"Jason and Briana"),
@@ -880,18 +903,63 @@ index 1522c66..36af2fe 100644
 +    ok != 0 && count == bytes.len()
 +}
 +
++// A speaker prefix is a presentation label, not a replacement inside dialogue.
++// Keep the body byte-for-byte; never rewrite references to Lucia mid-sentence.
++fn briana_speaker_text(s: &str) -> Option<String> {
++    for (old, new) in [
++        ("Lucia: ", "Briana: "), ("LUCIA: ", "BRIANA: "),
++        ("Лусия: ", "Бриана: "), ("ЛУСИЯ: ", "БРИАНА: "),
++    ] {
++        if let Some(body) = s.strip_prefix(old) {
++            if !body.is_empty() { return Some(format!("{new}{body}")); }
++        }
++    }
++    None
++}
++
++// Stable storage for bounded, distinct combined speaker labels. Never recycle
++// their backing buffers while the game's cached UI can still hold pointers.
++static BRIANA_SPEAKER_TEXTS: std::sync::Mutex<Vec<Box<std::ffi::CStr>>> =
++    std::sync::Mutex::new(Vec::new());
++fn briana_cached_speaker(bytes: &[u8]) -> Option<&'static std::ffi::CStr> {
++    let end = bytes.iter().position(|&b| b == 0)?;
++    let value = briana_speaker_text(std::str::from_utf8(&bytes[..end]).ok()?)?;
++    let text = std::ffi::CString::new(value).ok()?;
++    let mut list = BRIANA_SPEAKER_TEXTS.try_lock().ok()?;
++    if let Some(existing) = list.iter().find(|p| p.to_bytes() == text.as_bytes()) {
++        // Box allocation is immutable and never removed, even as the vector grows.
++        return Some(unsafe { &*(&**existing as *const std::ffi::CStr) });
++    }
++    if list.len() >= 512 { return None; }
++    list.push(text.into_boxed_c_str());
++    Some(unsafe { &*(&**list.last()? as *const std::ffi::CStr) })
++}
++
 +fn briana_lookup_name(ptr: *const c_char) -> Option<&'static std::ffi::CStr> {
-+    // Only candidates beginning with L/J/l/j or Cyrillic D0/D1 need more reads.
 +    let mut first = [0u8; 1];
 +    if !briana_read(ptr as usize, &mut first)
 +        || !matches!(first[0], b'L' | b'l' | b'J' | b'j' | 0xd0 | 0xd1) { return None; }
-+    let mut bytes = [0u8; 40];
-+    if briana_read(ptr as usize, &mut bytes) { return briana_alias_bytes(&bytes); }
-+    // A valid small string can end near a page boundary. Read only until NUL on fallback.
++    let mut bytes = [0u8; 512];
++    // Most labels fit in 40 bytes. Only longer speaker lines need the larger read.
++    if briana_read(ptr as usize, &mut bytes[..40]) {
++        if bytes[..40].contains(&0) {
++            return briana_alias_bytes(&bytes[..40]).or_else(|| briana_cached_speaker(&bytes[..40]));
++        }
++        let prefix = &bytes[..40];
++        if ![b"Lucia: ".as_slice(), b"LUCIA: ".as_slice(),
++              "Лусия: ".as_bytes(), "ЛУСИЯ: ".as_bytes()].iter().any(|p| prefix.starts_with(p)) {
++            return None;
++        }
++    }
++    if briana_read(ptr as usize, &mut bytes) {
++        return briana_alias_bytes(&bytes).or_else(|| briana_cached_speaker(&bytes));
++    }
 +    for i in 0..bytes.len() {
 +        let address = (ptr as usize).checked_add(i)?;
 +        if !briana_read(address, &mut bytes[i..i+1]) { return None; }
-+        if bytes[i] == 0 { return briana_alias_bytes(&bytes[..=i]); }
++        if bytes[i] == 0 {
++            return briana_alias_bytes(&bytes[..=i]).or_else(|| briana_cached_speaker(&bytes[..=i]));
++        }
 +    }
 +    None
 +}
@@ -900,7 +968,7 @@ index 1522c66..36af2fe 100644
 +    if !briana_gate() { return ptr; }
 +    if let Some(name) = briana_lookup_name(ptr) {
 +        if BRIANA_ALIAS_LOGS.fetch_add(1, Ordering::Relaxed) < 40 {
-+            tracing::info!("identity v7: plain name alias hash={hash:#010x} -> {:?}", name);
++            tracing::info!("identity v8: plain name alias hash={hash:#010x} -> {:?}", name);
 +        }
 +        name.as_ptr()
 +    } else { ptr }
@@ -913,8 +981,26 @@ index 1522c66..36af2fe 100644
 +    let orig = BRIANA_RESOLVE_ORIG.load(Ordering::Acquire);
 +    if orig == 0 { return; }
 +    let native: F = unsafe { std::mem::transmute(orig) };
-+    unsafe { native(this, override_str) };
-+    if !briana_gate() || !override_str.is_null() || this.is_null() { return; }
++    let mut explicit = override_str;
++    if briana_gate() && explicit.is_null() && !this.is_null() {
++        let mut key = [0; 4];
++        if (this as usize).checked_add(0x28).is_some_and(|p| briana_read(p, &mut key))
++            && u32::from_le_bytes(key) == 0xBEBE_5520
++            && LABELS.try_lock().ok().is_some_and(|l| l.iter().any(|(h,t)|
++                *h == 0xBEBE_5520 && t.to_bytes() == b"Lucia")) {
++            explicit = c"Briana".as_ptr();
++        }
++    }
++    if briana_gate() && !explicit.is_null() {
++        if let Some(name) = briana_lookup_name(explicit) {
++            explicit = name.as_ptr();
++            if BRIANA_RESOLVE_LOGS.fetch_add(1, Ordering::Relaxed) < 40 {
++                tracing::info!("identity v8: explicit UI label alias");
++            }
++        }
++    }
++    unsafe { native(this, explicit) };
++    if !briana_gate() || !explicit.is_null() || this.is_null() { return; }
 +    let mut fields = [0u8; 0x20];
 +    let Some(address) = (this as usize).checked_add(0x10) else { return; };
 +    if !briana_read(address, &mut fields) || !briana_borrowed(fields[0x1f], false) { return; }
@@ -930,7 +1016,7 @@ index 1522c66..36af2fe 100644
 +    let ok = unsafe { WriteProcessMemory(GetCurrentProcess(), address as *mut c_void,
 +        (&replacement as *const *const c_char).cast(), 8, &mut count) };
 +    if ok != 0 && count == 8 && BRIANA_RESOLVE_LOGS.fetch_add(1, Ordering::Relaxed) < 40 {
-+        tracing::info!("identity v7: cached UI name alias hash={hash:#010x} -> {:?}", name);
++        tracing::info!("identity v8: cached UI name alias hash={hash:#010x} -> {:?}", name);
 +    }
 +}
 +
@@ -952,6 +1038,7 @@ index 1522c66..36af2fe 100644
 +    fn exact_names_and_duo_labels() {
 +        for (old, new) in [
 +            ("Lucia", "Briana"), ("LUCIA", "BRIANA"), ("lucia", "briana"),
++            ("ЛУСИЯ КАМИНОС", "БРИАНА"), ("Lucia Caminos", "Briana"),
 +            ("Jason and Lucia", "Jason and Briana"), ("JASON & LUCIA", "JASON & BRIANA"),
 +            ("Лусия", "Бриана"), ("ЛУСИЯ", "БРИАНА"), ("лусия", "бриана"),
 +            ("Джейсон и Лусия", "Джейсон и Бриана"), ("ДЖЕЙСОН И ЛУСИЯ", "ДЖЕЙСОН И БРИАНА"),
@@ -969,6 +1056,16 @@ index 1522c66..36af2fe 100644
 +        assert!(briana_alias_bytes(&[0xff, 0]).is_none());
 +    }
 +    #[test]
++    fn speaker_prefix_keeps_dialogue_body() {
++        assert_eq!(briana_speaker_text("ЛУСИЯ: Привет, Джейсон!").as_deref(), Some("БРИАНА: Привет, Джейсон!"));
++        assert_eq!(briana_speaker_text("Lucia: Hello Lucia").as_deref(), Some("Briana: Hello Lucia"));
++        assert!(briana_speaker_text("Jason: Hello Lucia").is_none());
++        assert!(briana_speaker_text("Hello, Lucia").is_none());
++        let a = briana_cached_speaker(b"Lucia: Hello\0").unwrap();
++        let b = briana_cached_speaker(b"Lucia: Hello\0").unwrap();
++        assert_eq!(a.as_ptr(), b.as_ptr());
++    }
++    #[test]
 +    fn cached_buffer_needs_borrowed_flag_and_no_override() {
 +        assert!(briana_borrowed(4, false));
 +        assert!(briana_borrowed(0x84, false));
@@ -980,7 +1077,20 @@ index 1522c66..36af2fe 100644
  unsafe extern "system" fn hook_text_lookup(ctx: *mut c_void, hash: u32, flag: u32) -> *const c_char {
      if let Some(m) = DYN_LABELS.get()
          && let Ok(d) = m.try_lock()
-@@ -976,7 +1126,8 @@ unsafe extern "system" fn hook_text_lookup(ctx: *mut c_void, hash: u32, flag: u3
+         && let Some(&(_, ptr)) = d.entries.iter().find(|(h, _)| *h == hash)
+     {
+-        return ptr;
++        return briana_name_alias(ptr, hash);
+     }
+     if let Ok(l) = LABELS.try_lock()
+         && let Some((_, t)) = l.iter().find(|(h, _)| *h == hash)
+     {
+-        return t.as_ptr();
++        return briana_name_alias(t.as_ptr(), hash);
+     }
+     if hash == HASH_MODS {
+         return c"Mod Settings".as_ptr();
+@@ -976,7 +1212,8 @@ unsafe extern "system" fn hook_text_lookup(ctx: *mut c_void, hash: u32, flag: u3
      }
      type Orig = unsafe extern "system" fn(*mut c_void, u32, u32) -> *const c_char;
      let orig: Orig = unsafe { std::mem::transmute(ORIG_TEXT_LOOKUP.load(Ordering::Acquire)) };
@@ -990,3 +1100,194 @@ index 1522c66..36af2fe 100644
  }
  
  /// `page host enter slot` (ticks every frame while a page is up).
+diff --git a/src/pause_entries/briana_images.rs b/src/pause_entries/briana_images.rs
+new file mode 100644
+index 0000000..f2ebec5
+--- /dev/null
++++ b/src/pause_entries/briana_images.rs
+@@ -0,0 +1,185 @@
++//! Optional explicit UI image substitution and scoped diagnostics. No native
++//! texture IDs are guessed, and missing mappings always go to the original loader.
++//! Verified ABI: upstream mods/custom-radio/src/icons.rs, build 1.0.2.1.
++use super::{briana_gate, briana_read, has_verified_external_detour};
++use std::collections::{BTreeMap, BTreeSet};
++use std::io::Write;
++use std::path::{Path, PathBuf};
++use std::sync::{Mutex, OnceLock};
++use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
++const LOAD: usize = 0x0403_7A10;
++const LOAD_ENTRY: &[u8] = &[0x41,0x56,0x56,0x57,0x53,0x48,0x83,0xEC,0x58,0x48,0x89,0xCF,0x4C,0x89,0xC1];
++const CREATE: usize = 0x0455_94F0;
++const CREATE_ENTRY: &[u8] = &[0x41,0x57,0x41,0x56,0x41,0x55,0x41,0x54,0x56,0x57,0x55,0x53,0x48,0x83,0xEC,0x48];
++const MAX_PIXELS: usize = 4096 * 4096;
++const MAX_TOTAL: usize = 64 * 1024 * 1024;
++static BASE: AtomicUsize = AtomicUsize::new(0);
++static ORIG: AtomicUsize = AtomicUsize::new(0);
++static REPLACE: AtomicBool = AtomicBool::new(true);
++static CREATE_OK: AtomicBool = AtomicBool::new(false);
++static TRACE: AtomicBool = AtomicBool::new(false);
++static IMAGES: OnceLock<BTreeMap<u64, Image>> = OnceLock::new();
++static DIAG: Mutex<Option<Diagnostic>> = Mutex::new(None);
++struct Diagnostic { file: std::fs::File, seen: BTreeSet<u64> }
++struct Image { w: u32, h: u32, rgba: Vec<u8> }
++fn u16_at(b: &[u8], i: usize) -> Option<u16> { Some(u16::from_le_bytes(b.get(i..i+2)?.try_into().ok()?)) }
++fn u32_at(b: &[u8], i: usize) -> Option<u32> { Some(u32::from_le_bytes(b.get(i..i+4)?.try_into().ok()?)) }
++fn decode_bmp(b: &[u8]) -> Option<Image> {
++    if b.get(..2)? != b"BM" || u32_at(b,14)? < 40 || u32_at(b,30)? != 0 || u16_at(b,26)? != 1 { return None; }
++    let w = u32_at(b,18)? as i32;
++    let h = u32_at(b,22)? as i32;
++    let height = h.checked_abs()? as usize;
++    let width = usize::try_from(w).ok()?;
++    if width == 0 || height == 0 || width > 4096 || height > 4096 || width.checked_mul(height)? > MAX_PIXELS { return None; }
++    let channels = match u16_at(b,28)? { 24 => 3, 32 => 4, _=>return None };
++    let stride = (width.checked_mul(channels)?.checked_add(3)?) & !3;
++    let offset = u32_at(b,10)? as usize;
++    if offset < 14usize.checked_add(u32_at(b,14)? as usize)? { return None; }
++    let px = b.get(offset..offset.checked_add(stride.checked_mul(height)?)?)?;
++    let mut rgba = vec![0u8; width*height*4];
++    for y in 0..height {
++        let src_y = if h > 0 { height - 1 - y } else { y };
++        for x in 0..width {
++            let i = src_y*stride + x*channels;
++            let j = (y*width+x)*4;
++            rgba[j..j+4].copy_from_slice(&[px[i+2],px[i+1],px[i],255]);
++        }
++    }
++    Some(Image { w: width as u32, h: height as u32, rgba })
++}
++fn root() -> Option<PathBuf> {
++    let exe = std::env::current_exe().ok()?;
++    let dir = exe.parent()?;
++    Some(if dir.file_name().is_some_and(|n| n.eq_ignore_ascii_case("bin")) { dir.parent().unwrap_or(dir) } else { dir }.to_path_buf())
++}
++fn tile_id(s: &str) -> Option<u64> {
++    let x = u64::from_str_radix(s.trim().strip_prefix("0x")?,16).ok()?;
++    // Do not intercept assets reserved for other BBC plugins (BEBE...).
++    (x != 0 && x >> 48 != 0xBEBE).then_some(x)
++}
++fn load_config(root: &Path) -> BTreeMap<u64,Image> {
++    let mut images = BTreeMap::new();
++    let mut total = 0;
++    let path = root.join("briana-ui.ini");
++    let Ok(s) = std::fs::read_to_string(path) else { return images; };
++    for line in s.lines().take(128) {
++        let line = line.trim();
++        if line.starts_with('#') || line.starts_with(';') { continue; }
++        let Some((key,value)) = line.split_once('=') else { continue; };
++        let value = value.trim();
++        if key.trim() == "trace" {
++            TRACE.store(value.eq_ignore_ascii_case("on"),Ordering::Relaxed);
++            continue;
++        }
++        let Some(id) = tile_id(key) else { continue; };
++        // One filename only, within the user-supplied image directory.
++        let name=Path::new(value);
++        if name.components().count()!=1 || !matches!(name.components().next(),Some(std::path::Component::Normal(_)))
++            || !name.extension().is_some_and(|e|e.eq_ignore_ascii_case("bmp")) { continue; }
++        let path=root.join("briana-ui").join(name);
++        if !std::fs::metadata(&path).is_ok_and(|m| m.len() <= (MAX_TOTAL+1024) as u64) || images.len()>=16 { continue; }
++        let Some(img)=std::fs::read(&path).ok().and_then(|b|decode_bmp(&b)) else { tracing::warn!("identity v8: invalid BMP for {id:#018x}"); continue; };
++        if total+img.rgba.len()>MAX_TOTAL { continue; }
++        total+=img.rgba.len();
++        images.insert(id,img);
++        tracing::info!("identity v8: configured UI image {id:#018x}");
++    }
++    images
++}
++fn read_usize(addr: usize) -> Option<usize> { let mut b=[0;8]; briana_read(addr,&mut b).then(||usize::from_le_bytes(b)) }
++fn read_u32(addr: usize) -> Option<u32> { let mut b=[0;4]; briana_read(addr,&mut b).then(||u32::from_le_bytes(b)) }
++fn create(creator: usize, img: &Image) -> Option<usize> {
++    if !CREATE_OK.load(Ordering::Acquire) { return None; }
++    let tex_mgr = read_usize(creator.checked_add(0x18)?)?;
++    if tex_mgr < 0x10000 { return None; }
++    type F=unsafe extern "win64" fn(u32,u32,*const [u32;2],u32,usize,usize)->usize;
++    let f:F=unsafe{std::mem::transmute(BASE.load(Ordering::Acquire)+CREATE)};
++    let raw=unsafe{f(1,1,&[img.w,img.h],0,0,tex_mgr)};
++    if raw < 0x10000 { return None; }
++    let copy = || -> Option<()> {
++        let p=read_usize(raw.checked_add(0x38)?)?;
++        let w=read_u32(p)?;
++        let h=read_u32(p.checked_add(4)?)?;
++        let pitch=read_usize(p.checked_add(8)?)?;
++        let len=read_usize(p.checked_add(0x10)?)?;
++        let dst=read_usize(p.checked_add(0x18)?)?;
++        let row=img.w as usize*4;
++        if w!=img.w || h!=img.h || pitch<row || len<pitch.checked_mul(h as usize)? || dst<0x10000 {return None;}
++        use windows_sys::Win32::System::Diagnostics::Debug::WriteProcessMemory;
++        use windows_sys::Win32::System::Threading::GetCurrentProcess;
++        for y in 0..h as usize {
++            let out=dst.checked_add(y.checked_mul(pitch)?)?;
++            let mut n=0usize;
++            if unsafe{WriteProcessMemory(GetCurrentProcess(),out as *mut _,img.rgba[y*row..].as_ptr().cast(),row,&mut n)}==0 || n!=row {return None;}
++        }
++        Some(())
++    };
++    if copy().is_some() { Some(raw) } else {
++        // Unexpected ABI after allocation: stop custom creation for the session.
++        // Fall back to the original loader; do not guess an engine destructor.
++        CREATE_OK.store(false,Ordering::Release);
++        tracing::warn!("identity v8: RawImage layout rejected, replacements disabled");
++        None
++    }
++}
++fn trace(id: u64, rect: *const [f32;4]) {
++    if !TRACE.load(Ordering::Relaxed) { return; }
++    if let Ok(mut guard)=DIAG.try_lock() {
++        if let Some(d)=guard.as_mut() {
++            if d.seen.len()>=4096 || !d.seen.insert(id) { return; }
++            let mut r=[0u8;16];
++            let coords=if briana_read(rect as usize,&mut r) { Some(std::array::from_fn::<_,4,_>(|i| f32::from_le_bytes(r[i*4..i*4+4].try_into().unwrap()))) } else { None };
++            let hint=if id==0x36EE_9397_EF89_C669 {" stock CONTACT_LUCIA"} else {""};
++            let _=writeln!(d.file,"tile={id:#018x} rect={coords:?}{hint}");
++        }
++    }
++}
++unsafe extern "win64" fn hook(creator: usize, info: usize, id: u64, rect: *const [f32;4])->usize {
++    type F=unsafe extern "win64" fn(usize,usize,u64,*const [f32;4])->usize;
++    let f:F=unsafe{std::mem::transmute(ORIG.load(Ordering::Acquire))};
++    trace(id,rect);
++    if REPLACE.load(Ordering::Relaxed) && briana_gate() {
++        if let Some(img)=IMAGES.get().and_then(|m|m.get(&id)) {
++            if let Some(raw)=create(creator,img) { return raw; }
++        }
++    }
++    unsafe{f(creator,info,id,rect)}
++}
++pub(super) fn install(base: usize) -> Result<(),String> {
++    let root=root().ok_or("launcher directory missing")?;
++    let config=load_config(&root);
++    let count=config.len();
++    let _=IMAGES.set(config);
++    let path=root.join("logs").join("briana-ui-tiles.log");
++    let _=std::fs::create_dir_all(path.parent().unwrap());
++    if let Ok(mut file)=std::fs::File::create(path) {
++        let _=writeln!(file,"Briana v8 tile trace; one ID per capture; no game data changed");
++        if let Ok(mut d)=DIAG.lock() { *d=Some(Diagnostic{file,seen:BTreeSet::new()}); }
++    }
++    let mut bytes=[0;16];
++    CREATE_OK.store(briana_read(base+CREATE,&mut bytes)&&bytes.as_slice()==CREATE_ENTRY,Ordering::Release);
++    let mut entry=[0;15];
++    if !briana_read(base+LOAD,&mut entry)||(entry.as_slice()!=LOAD_ENTRY&&!has_verified_external_detour(base+LOAD)) {return Err("unsupported image loader".into());}
++    BASE.store(base,Ordering::Release);
++    crate::host::detour(base+LOAD,LOAD_ENTRY,hook as *const () as usize,&ORIG)?;
++    use crate::switches::{Switch,register};
++    register(Switch { group:"Briana Identity",key:"briana.identity.images",label:"Custom UI images",help:"Uses only explicitly configured tile IDs and local BMP images. Restart to reload mappings.",get:||REPLACE.load(Ordering::Relaxed),set:|on|REPLACE.store(on,Ordering::Relaxed) });
++    register(Switch { group:"Briana Identity",key:"briana.identity.trace",label:"Capture UI texture IDs",help:"Writes unique tile IDs to logs/briana-ui-tiles.log. Enable before opening target screen. Toggle off/on for a new capture.",get:||TRACE.load(Ordering::Relaxed),set:|on|{ if on { if let Ok(mut d)=DIAG.lock(){ if let Some(d)=d.as_mut(){d.seen.clear();let _=writeln!(d.file,"--- new capture ---");} } } TRACE.store(on,Ordering::Relaxed); } });
++    tracing::info!("identity v8: image loader installed; explicit mappings={count}; raw create verified={}",CREATE_OK.load(Ordering::Acquire));
++    Ok(())
++}
++#[cfg(test)]
++mod briana_image_tests {
++    use super::*;
++    #[test] fn bmp_decode_and_reject_bad_inputs() {
++        let mut b=vec![0u8;58];
++        b[0..2].copy_from_slice(b"BM");b[10..14].copy_from_slice(&54u32.to_le_bytes());b[14..18].copy_from_slice(&40u32.to_le_bytes());
++        b[18..22].copy_from_slice(&1u32.to_le_bytes());b[22..26].copy_from_slice(&1u32.to_le_bytes());b[26..28].copy_from_slice(&1u16.to_le_bytes());b[28..30].copy_from_slice(&24u16.to_le_bytes());
++        b[54..57].copy_from_slice(&[3,2,1]);let img=decode_bmp(&b).unwrap();
++        assert_eq!(img.rgba,[1,2,3,255]);assert!(decode_bmp(&b[..55]).is_none());
++        b[30]=1;assert!(decode_bmp(&b).is_none());
++    }
++    #[test] fn only_explicit_nonreserved_ids() {
++        assert_eq!(tile_id("0x1234"),Some(0x1234));assert_eq!(tile_id("0xBEBE000100000001"),None);assert_eq!(tile_id("0x0"),None);assert_eq!(tile_id("Lucia"),None);
++    }
++}
