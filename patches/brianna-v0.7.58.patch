@@ -28,7 +28,20 @@
  ; jason: jason (himself), cal, boobie, drequan, raul, brian.   jason_look: that character's outfit, from 0.
 --- a/mods/undress-wardrobe/src/swap/wears.rs
 +++ b/mods/undress-wardrobe/src/swap/wears.rs
-@@ -95,6 +95,8 @@
+@@ -54,6 +54,12 @@
+ const EVERY_FRAME_SITE: usize = 0x021f_1fe4;
+ const EVERY_FRAME_TARGET: usize = 0x00c4_ce10;
+ const DEFAULT_LOOK: usize = 0x05b5_6080;
++// Same validated native table entry routine used by Pester's find_model_look_by_outfit.
++const GET_MODEL_LOOK_ENTRY: usize = 0x05b5_6120;
++const GET_MODEL_LOOK_ENTRY_PROLOGUE: &[u8] =
++    &[0x56, 0x48, 0x83, 0xEC, 0x20, 0x89, 0xD6, 0xE8, 0xA4, 0xC8, 0x33, 0xFF];
++const DEFAULT_LOOK_PROLOGUE: &[u8] = &[0x56, 0x57, 0x55, 0x53, 0x48, 0x83, 0xEC, 0x28];
++const PROFILE_TABLE_LIMIT: usize = 512;
+ const LOAD_LOOK: usize = 0x05ba_fa20;
+ /// Non-blocking look/model streaming request (`strModelRequest::Request`, 15 normal gameplay
+ /// callers plus `+0x5bafabe` inside `LOAD_LOOK`). Queues assets without stalling in
+@@ -95,6 +101,8 @@
  
  static BASE: AtomicUsize = AtomicUsize::new(0);
  static WEARS_SAID: AtomicU64 = AtomicU64::new(0);
@@ -37,65 +50,198 @@
  static WEARS_LAST: Mutex<Option<((u64, [u8; 12], u8, u32), std::time::Instant)>> = Mutex::new(None);
  static WEARS_SKIPPED: AtomicU64 = AtomicU64::new(0);
  const WEARS_RUN: std::time::Duration = std::time::Duration::from_millis(1000);
-@@ -270,6 +272,16 @@
+@@ -270,6 +278,53 @@
      (look, u32::from_le_bytes([look[4], look[5], look[6], look[7]]))
  }
  
-+fn profile_index(key: u64, count: usize, requested: usize, mut outfit_id: impl FnMut(usize) -> u32) -> Option<usize> {
-+    if key == settings::BRIANNA_KEY {
-+        (0..count).find(|&i| outfit_id(i) == settings::BRIANNA_LOOK)
-+    } else if count > 0 {
-+        Some(requested.min(count - 1))
-+    } else {
-+        None
++// A Pester outfit identifier can equal either raw native table field. It need not
++// equal the first DWORD of the generated 12-byte look descriptor.
++fn scan_profile_table(mut entry: impl FnMut(usize) -> Option<(u32, u32)>, want: u32) -> (Option<usize>, usize) {
++    let mut matched = None;
++    let mut count = 0;
++    for i in 0..PROFILE_TABLE_LIMIT {
++        let Some((look_id, outfit_id)) = entry(i) else { break };
++        count += 1;
++        if matched.is_none() && (look_id == want || outfit_id == want) { matched = Some(i); }
 +    }
++    (matched, count)
++}
++
++fn brianna_native_look(number: u32) -> Option<(usize, usize, [u8; 16], u32)> {
++    let check = |rva, expected: &[u8]| {
++        let mut got = vec![0; expected.len()];
++        mem::bytes(at(rva), &mut got) && got == expected
++    };
++    if !check(GET_MODEL_LOOK_ENTRY, GET_MODEL_LOOK_ENTRY_PROLOGUE) || !check(DEFAULT_LOOK, DEFAULT_LOOK_PROLOGUE) {
++        say(format_args!("Brianna native lookup: incompatible native routine bytes; not called"));
++        return None;
++    }
++    let get_entry: unsafe extern "win64" fn(u32, u32) -> usize =
++        unsafe { std::mem::transmute(at(GET_MODEL_LOOK_ENTRY)) };
++    let mut sample = Vec::new();
++    let (found, count) = scan_profile_table(|idx| {
++        let ptr = unsafe { get_entry(number, idx as u32) };
++        if !(0x1_0000..0x0000_7fff_ffff_0000).contains(&ptr) { return None; }
++        let pair = (mem::u32(ptr)?, mem::u32(ptr + 4)?);
++        sample.push(format!("#{idx}:look={:08x}/outfit={:08x}", pair.0, pair.1));
++        if pair.0 == settings::BRIANNA_LOOK || pair.1 == settings::BRIANNA_LOOK {
++            say(format_args!("Brianna native match: model={number} index={idx} raw_look={:08x} raw_outfit={:08x}", pair.0, pair.1));
++        }
++        Some(pair)
++    }, settings::BRIANNA_LOOK);
++    say(format_args!("Brianna native lookup: model={number} searched={count} matched={found:?} sample={}", if found.is_none() { sample.join(", ") } else { sample.iter().take(12).cloned().collect::<Vec<_>>().join(", ") }));
++    let index = found?;
++    let (look, filed) = look_of(number, index);
++    let id = u32::from_le_bytes(look[..4].try_into().unwrap());
++    if id == 0 || filed == 0 {
++        say(format_args!("Brianna native lookup: invalid descriptor id={id:08x} filed={filed:08x}"));
++        return None;
++    }
++    say(format_args!("Brianna native descriptor: index={index} id={id:08x} filed={filed:08x} bytes={:02x?}", &look[..12]));
++    Some((index, count, look, filed))
 +}
 +
  /// Has the game load a look's files for a model, as its make-the-player routine does.
  fn ask_files(number: u32, look: usize) {
      let out: &'static mut [u8; 0x40] = Box::leak(Box::new([0u8; 0x40]));
-@@ -400,7 +412,16 @@
-         if let Some(b) = bikini {
-             say(format_args!("{} wears: {who}'s bikini is look {b}", self.name));
-         }
+@@ -364,44 +419,57 @@
+             say(format_args!("{} wears: {who} (key {key:#018x}) is not among the game's models: left as the game has them", self.name));
+             return false;
+         };
+-        let filed = mem::u32(other.record + RECORD_WARDROBE).unwrap_or(0);
+-        // The character's looks: numbers from 0 for as long as the look is filed under the
+-        // character's own hash and is not the first one again.
+-        let mut count = 0;
+-        let mut first = 0u32;
+-        while filed != 0 && count < MOST_LOOKS {
+-            let (look, under) = look_of(other.number, count);
+-            let id = u32::from_le_bytes([look[0], look[1], look[2], look[3]]);
+-            if under != filed || (count > 0 && id == first) {
+-                break;
++        let (index, count, new, filed) = if key == settings::BRIANNA_KEY {
++            let Some(result) = brianna_native_look(other.number) else {
++                self.looks.store(0, Relaxed);
++                self.status.store(NO_LOOKS, Relaxed);
++                self.other.store(key, Relaxed);
++                say(format_args!("Brianna native lookup failed: no exact profile, not substituting a different NPC"));
++                return false;
++            };
++            BIKINI[self.index].store(usize::MAX, Relaxed);
++            result
++        } else {
++            let filed = mem::u32(other.record + RECORD_WARDROBE).unwrap_or(0);
++            // The character's looks: numbers from 0 for as long as the look is filed under the
++            // character's own hash and is not the first one again.
++            let mut count = 0;
++            let mut first = 0u32;
++            while filed != 0 && count < MOST_LOOKS {
++                let (look, under) = look_of(other.number, count);
++                let id = u32::from_le_bytes([look[0], look[1], look[2], look[3]]);
++                if under != filed || (count > 0 && id == first) {
++                    break;
++                }
++                if count == 0 {
++                    first = id;
++                }
++                count += 1;
+             }
+             if count == 0 {
+-                first = id;
+-            }
+-            count += 1;
+-        }
+-        if count == 0 {
+-            self.looks.store(0, Relaxed);
+-            self.status.store(NO_LOOKS, Relaxed);
+-            self.other.store(key, Relaxed);
+-            say(format_args!(
+-                "{} wears: {who} (model {}) has no looks of its own (filed under {filed:#010x}): cannot be worn, left as the game has them",
+-                self.name, other.number
+-            ));
+-            return false;
+-        }
+-        // larp-mods: the character's bikini (Mandy's: brabikini_fr1_011 0x662d9bf7 + undiesgstring_fr1_005 0x191c995c,
+-        // council/undress/helper-B.md) is the default outfit while none was picked in the menu.
+-        let bikini = (0..count).find(|&i| {
+-            let (l, _) = look_of(other.number, i);
+-            look_pieces(l.as_ptr() as u64).is_some_and(|p| p.iter().any(|(c, _)| BIKINI_PIECES.contains(c)))
+-        });
+-        BIKINI[self.index].store(bikini.unwrap_or(usize::MAX), Relaxed);
+-        if let Some(b) = bikini {
+-            say(format_args!("{} wears: {who}'s bikini is look {b}", self.name));
+-        }
 -        let index = settings::look(self.index).min(count - 1);
-+        let Some(index) = profile_index(key, count, settings::look(self.index), |i| {
-+            let (l, _) = look_of(other.number, i);
-+            u32::from_le_bytes(l[..4].try_into().unwrap())
-+        }) else {
-+            self.looks.store(0, Relaxed);
-+            self.status.store(NO_LOOKS, Relaxed);
-+            self.other.store(key, Relaxed);
-+            say(format_args!("{who}: exact Pester outfit 0x327b71ad missing; refusing a different NPC look"));
-+            return false;
+-        let (new, _) = look_of(other.number, index);
++                self.looks.store(0, Relaxed);
++                self.status.store(NO_LOOKS, Relaxed);
++                self.other.store(key, Relaxed);
++                say(format_args!(
++                    "{} wears: {who} (model {}) has no looks of its own (filed under {filed:#010x}): cannot be worn, left as the game has them",
++                    self.name, other.number
++                ));
++                return false;
++            }
++            // larp-mods: the character's bikini (Mandy's: brabikini_fr1_011 0x662d9bf7 + undiesgstring_fr1_005 0x191c995c,
++            // council/undress/helper-B.md) is the default outfit while none was picked in the menu.
++            let bikini = (0..count).find(|&i| {
++                let (l, _) = look_of(other.number, i);
++                look_pieces(l.as_ptr() as u64).is_some_and(|p| p.iter().any(|(c, _)| BIKINI_PIECES.contains(c)))
++            });
++            BIKINI[self.index].store(bikini.unwrap_or(usize::MAX), Relaxed);
++            if let Some(b) = bikini {
++                say(format_args!("{} wears: {who}'s bikini is look {b}", self.name));
++            }
++            let index = settings::look(self.index).min(count - 1);
++            let (new, _) = look_of(other.number, index);
++            (index, count, new, filed)
 +        };
-         let (new, _) = look_of(other.number, index);
          let look = match self.look.load(Relaxed) {
              0 => {
-@@ -466,7 +487,10 @@
+                 let fresh: &'static mut [u8; 16] = Box::leak(Box::new([0u8; 16]));
+@@ -462,6 +530,16 @@
+         if !self.wearing() {
+             return;
+         }
++        // The exact Pester profile was already resolved by the native table on take().
++        // Reuse that descriptor: the roster look number and raw Pester ID are not interchangeable.
++        if self.other.load(Relaxed) == settings::BRIANNA_KEY {
++            let look = self.look.load(Relaxed);
++            if look == 0 { return; }
++            ask_files(self.number.load(Relaxed) as u32, look);
++            self.note_pieces(look, "Brianna");
++            self.dress_player(look, "Brianna exact native descriptor");
++            return;
++        }
+         let Some(other) = lookup(self.other.load(Relaxed)) else {
              return;
          };
-         let count = self.looks.load(Relaxed).max(1);
--        let index = settings::look(self.index).min(count - 1);
-+        let Some(index) = profile_index(self.other.load(Relaxed), count, settings::look(self.index), |i| {
-+            let (l, _) = look_of(other.number, i);
-+            u32::from_le_bytes(l[..4].try_into().unwrap())
-+        }) else { return };
-         let (new, under) = look_of(other.number, index);
-         if under as usize != self.filed.load(Relaxed) {
-             say(format_args!("{} wears: {} has no look {index}: the look stays as it is", self.name, settings::character(self.index).name));
-@@ -621,6 +645,10 @@
+@@ -489,6 +567,10 @@
+         }
+         ask_files(self.number.load(Relaxed) as u32, own);
+         self.dress_player(own, "their own default look");
++        // A failed profile must be eligible for a fresh attempt after selecting Lucia.
++        if self.other.load(Relaxed) == settings::BRIANNA_KEY && self.status.load(Relaxed) != READY && settings::character(self.index).key != settings::BRIANNA_KEY {
++            self.other.store(0, Relaxed);
++        }
+     }
+ 
+     /// Has the game load the look's files for the lead's model if this session has not yet.
+@@ -621,6 +703,14 @@
              }
              return None;
          }
-+        if self.other.load(Relaxed) == settings::BRIANNA_KEY && !composed {
++        if self.other.load(Relaxed) == settings::BRIANNA_KEY {
++            let exact = self.look.load(Relaxed);
++            if exact == 0 { return None; }
 +            let id = mem::u32(appearance as usize)?;
-+            if id != settings::BRIANNA_LOOK { return Some(self.look.load(Relaxed) as u64); }
++            let exact_id = mem::u32(exact)?;
++            if composed || id != exact_id || filed as usize != self.filed.load(Relaxed) { return Some(exact as u64); }
++            return None;
 +        }
          (filed as usize != self.filed.load(Relaxed)).then(|| self.look.load(Relaxed) as u64)
      }
  
-@@ -631,7 +659,7 @@
+@@ -631,7 +721,7 @@
      /// the lead's own default look in its place the ped showed as Lucia.
      fn played(&self) -> bool {
          let key = settings::character(self.index).key;
@@ -104,7 +250,7 @@
      }
  
      /// "Swap places": the look to put on a ped of the character this lead plays as, in place of
-@@ -875,7 +903,8 @@
+@@ -875,7 +965,8 @@
          0x614a_8cef, 0x4d15_6356, 0x49ac_91c5, 0xb233_fc57,
          0x85de_0416, 0x9349_b1d7, 0x56c8_472f, 0x1036_32d5,
      ];
@@ -114,7 +260,7 @@
  }
  
  /// Whether `pieces` hold the swapped character's own bodyuppers + bodylowers + head pieces
-@@ -885,6 +914,7 @@
+@@ -885,6 +976,7 @@
      match key {
          MANDY_KEY => has(0x806b_7d17) && has(0x2d33_8191) && has(0xda41_b1ae),
          VICKI_KEY => has(0x0e90_6361) && has(0x322b_75c7) && has(0xe76e_e9cc),
@@ -122,13 +268,13 @@
          _ => false,
      }
  }
-@@ -1292,6 +1322,23 @@
+@@ -1292,6 +1384,23 @@
              if empty {
                  lead.note_pieces(look, "");
              }
 +            if lead.index == 0 && settings::character(0).key == settings::BRIANNA_KEY
 +                && lead.other.load(Relaxed) == settings::BRIANNA_KEY
-+                && mem::u32(look) == Some(settings::BRIANNA_LOOK) {
++                && mem::u32(look).is_some_and(|id| id != 0) {
 +                let player = local_player() as usize;
 +                if mem::u64(player + 0x20) == Some(lead.record.load(Relaxed) as u64) {
 +                    if let Some(id) = crate::wardrobe::profile_body_ids(player) {
@@ -146,7 +292,7 @@
              let bikini = lead
                  .wearing_pieces
                  .lock()
-@@ -1432,3 +1479,15 @@
+@@ -1432,3 +1541,26 @@
          && call(WRAPPER_DRESS_SITE, APPLY_OUTFIT)
          && call(EVERY_FRAME_SITE, EVERY_FRAME_TARGET)
  }
@@ -155,11 +301,22 @@
 +mod brianna_profile_tests {
 +    use super::*;
 +    #[test]
-+    fn exact_profile_not_same_model_other_outfit() {
-+        let ids = [0xca18_20e8, settings::BRIANNA_LOOK, 0x1234];
-+        assert_eq!(profile_index(settings::BRIANNA_KEY, ids.len(), 0, |i| ids[i]), Some(1));
-+        assert_eq!(profile_index(settings::BRIANNA_KEY, 1, 0, |i| ids[i]), None);
-+        assert_eq!(profile_index(MANDY_KEY, ids.len(), 2, |i| ids[i]), Some(2));
++    fn exact_match_in_raw_outfit_field() {
++        let rows = [(0x1111, 0xca18_20e8), (0x2222, settings::BRIANNA_LOOK)];
++        assert_eq!(scan_profile_table(|i| rows.get(i).copied(), settings::BRIANNA_LOOK), (Some(1), 2));
++    }
++    #[test]
++    fn exact_match_in_raw_look_field_after_128() {
++        assert_eq!(scan_profile_table(|i| if i < 180 { Some((if i == 167 { settings::BRIANNA_LOOK } else { 42 }, 7)) } else { None }, settings::BRIANNA_LOOK), (Some(167), 180));
++    }
++    #[test]
++    fn no_random_fallback_on_missing_profile() {
++        let rows = [(0x1111, 0xca18_20e8)];
++        assert_eq!(scan_profile_table(|i| rows.get(i).copied(), settings::BRIANNA_LOOK), (None, 1));
++    }
++    #[test]
++    fn native_scan_is_bounded() {
++        assert_eq!(scan_profile_table(|_| Some((1, 2)), settings::BRIANNA_LOOK), (None, 512));
 +    }
 +}
 --- a/mods/undress-wardrobe/src/undress.rs
