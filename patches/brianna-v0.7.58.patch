@@ -1,6 +1,140 @@
+diff --git a/mods/salon-plus/src/clothing.rs b/mods/salon-plus/src/clothing.rs
+index 37dfada..2817389 100644
+--- a/mods/salon-plus/src/clothing.rs
++++ b/mods/salon-plus/src/clothing.rs
+@@ -211,6 +211,8 @@ fn unpack_world_pos(ped: usize) -> Option<[f32; 3]> {
+ /// so grooming restores inside Safehouse Wardrobe update both the real player ped AND preview ped.
+ pub fn target_peds_for_protag(player_ped: usize, protag: ProtagSlot) -> Vec<usize> {
+     let mut out = vec![player_ped];
++    // Never propagate Briana's cosmetics to nearby NPCs or another protagonist.
++    if protag == ProtagSlot::Briana { return out; }
+     let b = base();
+     if b == 0 {
+         return out;
+@@ -244,6 +246,7 @@ pub fn target_peds_for_protag(player_ped: usize, protag: ProtagSlot) -> Vec<usiz
+         let Some(k) = ped_model_key(ped) else { continue };
+         let same_rig = match protag {
+             ProtagSlot::Jason => k == JASON_MODEL_KEY,
++            ProtagSlot::Briana => false,
+             ProtagSlot::Lucia | ProtagSlot::Mandy | ProtagSlot::Vicky => {
+                 matches!(k, LUCIA_MODEL_KEY | MANDY_MODEL_KEY | VICKI_MODEL_KEY)
+             }
+@@ -251,6 +254,8 @@ pub fn target_peds_for_protag(player_ped: usize, protag: ProtagSlot) -> Vec<usiz
+         if !same_rig {
+             continue;
+         }
++        // Do not let another protagonist's cosmetics overwrite the cs_briana head's grooming.
++        if worn(ped).iter().any(|w| w.item == 0x711c_e662) { continue; }
+         let near = match (p0, unpack_world_pos(ped)) {
+             (Some(a), Some(b)) => {
+                 let dx = a[0] - b[0];
+diff --git a/mods/salon-plus/src/persist.rs b/mods/salon-plus/src/persist.rs
+index ebc0dcc..515938e 100644
+--- a/mods/salon-plus/src/persist.rs
++++ b/mods/salon-plus/src/persist.rs
+@@ -87,7 +87,7 @@ struct ProtagPersist {
+ }
+ 
+ struct PersistState {
+-    per_protag: [ProtagPersist; 4],
++    per_protag: [ProtagPersist; 5],
+     seen_prompts: HashSet<(u32, u32)>,
+     loaded_ini: bool,
+ }
+@@ -102,6 +102,7 @@ fn with_state<R>(f: impl FnOnce(&mut PersistState) -> R) -> R {
+             ProtagPersist::default(),
+             ProtagPersist::default(),
+             ProtagPersist::default(),
++            ProtagPersist::default(),
+         ],
+         seen_prompts: HashSet::new(),
+         loaded_ini: false,
+@@ -158,6 +159,7 @@ pub fn load_ini() {
+                 "mandy" => Some(ProtagSlot::Mandy),
+                 "vicky" => Some(ProtagSlot::Vicky),
+                 "jason" => Some(ProtagSlot::Jason),
++                "briana" => Some(ProtagSlot::Briana),
+                 _ => None,
+             };
+             let Some(slot_id) = protag else { continue };
+diff --git a/mods/salon-plus/src/rva.rs b/mods/salon-plus/src/rva.rs
+index 5c0a68b..f6e1528 100644
+--- a/mods/salon-plus/src/rva.rs
++++ b/mods/salon-plus/src/rva.rs
+@@ -198,14 +198,16 @@ pub enum ProtagSlot {
+     Mandy = 1,
+     Vicky = 2,
+     Jason = 3,
++    Briana = 4,
+ }
+ 
+ impl ProtagSlot {
+-    pub const ALL: [ProtagSlot; 4] = [
++    pub const ALL: [ProtagSlot; 5] = [
+         ProtagSlot::Lucia,
+         ProtagSlot::Mandy,
+         ProtagSlot::Vicky,
+         ProtagSlot::Jason,
++        ProtagSlot::Briana,
+     ];
+ 
+     #[inline]
+@@ -220,6 +222,7 @@ impl ProtagSlot {
+             ProtagSlot::Mandy => "mandy",
+             ProtagSlot::Vicky => "vicky",
+             ProtagSlot::Jason => "jason",
++            ProtagSlot::Briana => "briana",
+         }
+     }
+ }
+@@ -245,7 +248,10 @@ pub fn identify_protagonist(ped: usize, worn_items: &[u32]) -> Option<ProtagSlot
+         MANDY_MODEL_KEY => Some(ProtagSlot::Mandy),
+         VICKI_MODEL_KEY => Some(ProtagSlot::Vicky),
+         LUCIA_MODEL_KEY => {
+-            if worn_items.iter().any(|&it| it == MANDY_BODYUPPERS || it == MANDY_BODYLOWERS) {
++            // cs_briana shares the FR1 body with Mandy; identify her head first.
++            if worn_items.contains(&0x711c_e662) {
++                Some(ProtagSlot::Briana)
++            } else if worn_items.iter().any(|&it| it == MANDY_BODYUPPERS || it == MANDY_BODYLOWERS) {
+                 Some(ProtagSlot::Mandy)
+             } else if worn_items.iter().any(|&it| it == VICKI_BODYUPPERS || it == VICKI_BODYLOWERS) {
+                 Some(ProtagSlot::Vicky)
+diff --git a/mods/undress-wardrobe/src/swap/mod.rs b/mods/undress-wardrobe/src/swap/mod.rs
+index 30dfb71..9e15e24 100644
+--- a/mods/undress-wardrobe/src/swap/mod.rs
++++ b/mods/undress-wardrobe/src/swap/mod.rs
+@@ -113,6 +113,26 @@ pub fn install(base: usize) {
+         get: || settings::character_index(0),
+         set: |i| settings::set_character(0, i),
+     });
++    register_choice(Choice {
++        group: GROUP,
++        key: "swap.briana_look",
++        label: "Briana: native outfit",
++        help: "Select a native cs_briana outfit. Use after Briana has loaded; changes reset active wardrobe pins (saved outfit slots remain).",
++        values: || {
++            if settings::restore() || settings::character(0).key != settings::BRIANA_KEY || wears::status(0) != wears::READY {
++                return vec!["Choose Briana first".into()];
++            }
++            (0..wears::looks(0)).map(|i| format!("Native outfit {}", i + 1)).collect()
++        },
++        get: || if settings::character(0).key == settings::BRIANA_KEY {
++            settings::look(0).min(wears::looks(0).saturating_sub(1))
++        } else { 0 },
++        set: |i| {
++            if !settings::restore() && settings::character(0).key == settings::BRIANA_KEY && wears::status(0) == wears::READY && i < wears::looks(0) {
++                settings::set_look(0, i);
++            }
++        },
++    });
+     // ELEVEN 12-07: only Lucia, Mandy and Vicki for now (the "Jason plays as" row is gone; Jason stays himself).
+     settings::set_character(1, 0);
+     let _ = std::thread::Builder::new().name("character-swap".into()).spawn(|| {
+diff --git a/mods/undress-wardrobe/src/swap/settings.rs b/mods/undress-wardrobe/src/swap/settings.rs
+index bf21d38..3748440 100644
 --- a/mods/undress-wardrobe/src/swap/settings.rs
 +++ b/mods/undress-wardrobe/src/swap/settings.rs
-@@ -29,12 +29,16 @@
+@@ -29,12 +29,16 @@ pub struct Character {
  /// The leads: 0 Lucia, 1 Jason.
  pub const LEADS: usize = 2;
  
@@ -17,7 +151,7 @@
  ];
  const JASON_AS: &[Character] = &[
      Character { id: "jason", name: "Jason (himself)", key: 0 },
-@@ -123,7 +127,7 @@
+@@ -123,7 +127,7 @@ const HEAD: &str = "\
  ; Character Swap (pause menu > Mod Settings > Character Swap; engine from the Protagonist Swap mod). Read again while the game runs.
  ; The menu sets all of these; its changes are written here.
  ; mod: on, or off (both leads as the game has them).
@@ -26,11 +160,13 @@
  ; wardrobe: off (always the look above) or on (the game's wardrobe, barber and shops on Lucia).
  ; jason_wardrobe: off or on, the same for Jason.
  ; jason: jason (himself), cal, boobie, drequan, raul, brian.   jason_look: that character's outfit, from 0.
-@@ -191,7 +195,10 @@
+@@ -190,8 +194,11 @@ pub fn reload() -> Option<String> {
+         let line = line.split(';').next().unwrap_or("").trim();
          let Some((k, v)) = line.split_once('=') else { continue };
          let (k, v) = (k.trim().to_ascii_lowercase(), v.trim().to_ascii_lowercase());
-         let number = v.parse::<usize>().ok().filter(|n| *n < 64);
+-        let number = v.parse::<usize>().ok().filter(|n| *n < 64);
 -        let named = |lead: usize| roster(lead).iter().position(|c| c.id == v);
++        let number = v.parse::<usize>().ok().filter(|n| *n < 128);
 +        let named = |lead: usize| {
 +            let id = if lead == 0 && v == "brianna" { "briana" } else { v.as_str() };
 +            roster(lead).iter().position(|c| c.id == id)
@@ -38,9 +174,21 @@
          match k.as_str() {
              "mod" => RESTORE.store(matches!(v.as_str(), "off" | "0"), Relaxed),
              "wardrobe" | "lucia_wardrobe" => WARDROBE[0].store(
+@@ -262,7 +269,8 @@ pub fn reload() -> Option<String> {
+ /// the wardrobe on in the menu gives the clothes back to the game. The last of the two wins.
+ pub fn set_look(lead: usize, n: usize) {
+     let _held = FILE.lock().unwrap_or_else(|e| e.into_inner());
+-    LOOK[lead].store(n.min(63), Relaxed);
++    SESSION_LOOK[lead].store(usize::MAX, Relaxed);
++    LOOK[lead].store(n.min(127), Relaxed);
+     WARDROBE[lead].store(0, Relaxed);
+     PICKED[lead].store(true, Relaxed);
+     save();
+diff --git a/mods/undress-wardrobe/src/swap/wears.rs b/mods/undress-wardrobe/src/swap/wears.rs
+index 0c84d89..0bf99dc 100644
 --- a/mods/undress-wardrobe/src/swap/wears.rs
 +++ b/mods/undress-wardrobe/src/swap/wears.rs
-@@ -365,6 +365,9 @@
+@@ -365,6 +365,9 @@ impl Lead {
              return false;
          };
          let filed = mem::u32(other.record + RECORD_WARDROBE).unwrap_or(0);
@@ -50,7 +198,7 @@
          // The character's looks: numbers from 0 for as long as the look is filed under the
          // character's own hash and is not the first one again.
          let mut count = 0;
-@@ -414,6 +417,11 @@
+@@ -414,6 +417,11 @@ impl Lead {
          unsafe { std::ptr::copy_nonoverlapping(new.as_ptr(), look as *mut u8, 12) };
          ask_files(self.number.load(Relaxed) as u32, look);
          self.note_pieces(look, who);
@@ -62,7 +210,7 @@
          self.filed.store(filed as usize, Relaxed);
          self.looks.store(count, Relaxed);
          // `loaded` is left as it is: the files are asked for again when the lead's ped is
-@@ -737,6 +745,10 @@
+@@ -737,6 +745,10 @@ static WEAR_REQ: [AtomicBool; settings::LEADS] = [AtomicBool::new(false), Atomic
  static WEAR_ASKED: AtomicBool = AtomicBool::new(false);
  static WEAR_TRIES: AtomicUsize = AtomicUsize::new(0);
  const VICKI_KEY: u64 = 0x6307_3d1e_e4a0_783a;
@@ -73,7 +221,7 @@
  const MANDY_KEY: u64 = 0x9546_0bfd_b390_7738;
  const VICKI_STAGE_LOOK: u32 = 0x738a_b724;
  /// Ped model (`packs.rpf@3a60010`, `cs_pricilla`) that defines both Mandy-tone-group nipples `0x768f_20fb`
-@@ -875,7 +887,7 @@
+@@ -875,7 +887,7 @@ fn has_other_character_body(pieces: &[(u32, u32)]) -> bool {
          0x614a_8cef, 0x4d15_6356, 0x49ac_91c5, 0xb233_fc57,
          0x85de_0416, 0x9349_b1d7, 0x56c8_472f, 0x1036_32d5,
      ];
@@ -82,7 +230,7 @@
  }
  
  /// Whether `pieces` hold the swapped character's own bodyuppers + bodylowers + head pieces
-@@ -885,6 +897,7 @@
+@@ -885,6 +897,7 @@ fn has_swapped_body(key: u64, pieces: &[(u32, u32)]) -> bool {
      match key {
          MANDY_KEY => has(0x806b_7d17) && has(0x2d33_8191) && has(0xda41_b1ae),
          VICKI_KEY => has(0x0e90_6361) && has(0x322b_75c7) && has(0xe76e_e9cc),
@@ -90,7 +238,7 @@
          _ => false,
      }
  }
-@@ -1202,8 +1215,8 @@
+@@ -1202,8 +1215,8 @@ static OWN_FILES: [AtomicBool; settings::LEADS] = [AtomicBool::new(false), Atomi
  static OWN_FILES_LOADED: [AtomicBool; settings::LEADS] = [AtomicBool::new(false), AtomicBool::new(false)];
  
  /// larp-mods (Wardrobe): cross-character clothing packs (0 Lucia, 1 Mandy, 2 Vicki, 3 Dancer/3a60010) requested for Lucia's model.
@@ -101,7 +249,7 @@
  
  pub fn load_own_look_files(lead: usize) {
      if OWN_FILES_LOADED.get(lead).is_some_and(|l| l.load(Relaxed)) {
-@@ -1241,6 +1254,7 @@
+@@ -1241,6 +1254,7 @@ fn load_pack_for_lucia(pack: usize) -> bool {
          1 => ("Mandy", MANDY_KEY),
          2 => ("Vicki", VICKI_KEY),
          3 => ("Dancer", MANDY_NIPPLE_KEY),
@@ -109,7 +257,7 @@
          _ => return true,
      };
      let Some(other) = lookup(key) else {
-@@ -1347,7 +1361,7 @@
+@@ -1347,7 +1361,7 @@ unsafe extern "C" fn tick(_regs: *mut Regs) {
              OWN_FILES[lead.index].store(false, Relaxed);
          }
      }
@@ -118,7 +266,20 @@
          if WARDROBE_PACK_REQ[pack].load(Relaxed) {
              if WARDROBE_PACK_LOADED[pack].load(Relaxed) || load_pack_for_lucia(pack) {
                  WARDROBE_PACK_LOADED[pack].store(true, Relaxed);
-@@ -1432,3 +1446,23 @@
+@@ -1369,7 +1383,11 @@ unsafe extern "C" fn tick(_regs: *mut Regs) {
+         }
+         let who = settings::character(lead.index).name;
+         if lead.index == 0 {
+-            crate::wardrobe::on_character_swapped();
++            if key == settings::BRIANA_KEY && before.0 == key && before.1 != now.1 && !now.2 {
++                crate::wardrobe::on_briana_native_look();
++            } else {
++                crate::wardrobe::on_character_swapped();
++            }
+         }
+         if now.2 {
+             if !before.2 {
+@@ -1432,3 +1450,23 @@ pub fn code_ready(base: usize) -> bool {
          && call(WRAPPER_DRESS_SITE, APPLY_OUTFIT)
          && call(EVERY_FRAME_SITE, EVERY_FRAME_TARGET)
  }
@@ -142,9 +303,11 @@
 +        assert!(has_swapped_body(MANDY_KEY, &pieces));
 +    }
 +}
+diff --git a/mods/undress-wardrobe/src/undress.rs b/mods/undress-wardrobe/src/undress.rs
+index e29bd3d..21358ca 100644
 --- a/mods/undress-wardrobe/src/undress.rs
 +++ b/mods/undress-wardrobe/src/undress.rs
-@@ -392,6 +392,7 @@
+@@ -392,6 +392,7 @@ fn on_lucias_model(ped: usize) -> bool {
  /// Bottoms (2) / Underwear (3) below.
  fn nude_for(i: usize) -> &'static [(u32, u32)] {
      let who = crate::swap::lucia_plays_as();
@@ -152,7 +315,7 @@
      match i {
          0 | 1 if who == VICKI_MODEL => VICKI_TOP,
          0 | 1 if who == MANDY_MODEL => MANDY_TOP,
-@@ -1283,6 +1284,8 @@
+@@ -1283,6 +1284,8 @@ fn work(now: u64) {
              // own look files (pubic hair 0x1058_a252) before the user opens the CLOTHES wheel.
              crate::swap::load_mandy_nipple_files();
              crate::swap::load_own_look_files(0);
@@ -161,7 +324,7 @@
          } else if who == VICKI_MODEL {
              // Preload Vicki's pack (nipples 0xc4f3_abea + overlays), 42a1010 (Vicki's exact-diffuse
              // genitals 0x0d0f_4c0d), and Lucia's own look files (pubic hair 0x1058_a252).
-@@ -1516,6 +1519,7 @@
+@@ -1516,6 +1519,7 @@ fn use_item(player: usize, i: usize) {
              crate::swap::load_wardrobe_pack(1);
              crate::swap::load_wardrobe_pack(2);
              crate::swap::load_wardrobe_pack(3);
@@ -169,9 +332,11 @@
              log(format!("{} UNDRESS {}: one or more put-back defs missing; requested packs", ms(), ITEMS[i].0));
          }
          let batch: Vec<Step> = back.into_iter().map(|piece| Step { piece, add: true }).collect();
+diff --git a/mods/undress-wardrobe/src/wardrobe.rs b/mods/undress-wardrobe/src/wardrobe.rs
+index 48136a4..c74c0ae 100644
 --- a/mods/undress-wardrobe/src/wardrobe.rs
 +++ b/mods/undress-wardrobe/src/wardrobe.rs
-@@ -1092,7 +1092,8 @@
+@@ -1092,7 +1092,8 @@ fn load_pins_from_disk(character: &str) -> Vec<Pin> {
  }
  
  fn request_packs_for_pins(pins: &[Pin]) {
@@ -181,7 +346,7 @@
      for pin in pins {
          for &(item, _, _) in &pin.pieces {
              let mut matched = false;
-@@ -1122,6 +1123,7 @@
+@@ -1122,6 +1123,7 @@ fn request_packs_for_pins(pins: &[Pin]) {
  
  fn arm_saved_pins_for_active_character(reason: &str) {
      let who = active_female_key();
@@ -189,7 +354,110 @@
      let loaded = load_pins_from_disk(who);
      let now = ms() as u64;
      let has_pins = !loaded.is_empty();
-@@ -2634,6 +2636,7 @@
+@@ -1170,6 +1172,85 @@ pub(crate) fn on_character_swapped() {
+     arm_saved_pins_for_active_character("character swapped");
+ }
+ 
++/// Native outfit changes must not be overwritten by the prior active custom outfit.
++pub(crate) fn on_briana_native_look() {
++    {
++        let mut st = STATE.lock().unwrap_or_else(|e| e.into_inner());
++        st.pins.clear();
++        st.queue.clear();
++        st.pending = None;
++        st.reapply_pins_at = None;
++        st.restore_needed = false;
++        st.native_baseline.clear();
++        st.committed_worn.clear();
++    }
++    RESTORE_PENDING.store(false, Ordering::Release);
++    save_pins_to_disk("briana", &[]);
++    crate::undress::clear_taken_for_slots(FULL_OUTFIT_STRIP);
++    wlog("Briana native look selected; active pins cleared (saved slots retained)".into());
++}
++
++static BRIANA_SLOT: AtomicUsize = AtomicUsize::new(0);
++static BRIANA_JOB: Mutex<Option<(bool, usize)>> = Mutex::new(None);
++
++fn briana_identity(cur: &[WornPiece]) -> bool {
++    [0x711c_e662, 0x806b_7d17, 0x2d33_8191].iter().all(|id| cur.iter().any(|w| w.item == *id))
++}
++
++fn briana_slot_path(slot: usize) -> Option<PathBuf> {
++    if slot >= 8 { return None; }
++    Some(wardrobe_pins_path()?.with_file_name(format!("briana-outfit-{}.ini", slot + 1)))
++}
++
++fn validate_briana_pin(pin: &Pin) -> bool {
++    !pin.topless && pin.strip_slots == FULL_OUTFIT_STRIP && !pin.pieces.is_empty()
++        && pin.pieces.len() <= 128
++        && pin.pieces.iter().all(|&(i, v, s)| i != 0 && v != 0 && FULL_OUTFIT_STRIP.contains(&s))
++}
++
++fn queue_briana_slot(save: bool) {
++    if active_female_key() != "briana" { return; }
++    *BRIANA_JOB.lock().unwrap_or_else(|e| e.into_inner()) = Some((save, BRIANA_SLOT.load(Ordering::Relaxed)));
++    HAS_WORK.store(true, Ordering::Release);
++}
++
++/// Runs on the native script thread, never the menu thread. Operates only on the current player.
++fn handle_briana_slot(ped: usize, now: u64) {
++    let Some((save, slot)) = BRIANA_JOB.lock().unwrap_or_else(|e| e.into_inner()).take() else { return };
++    let cur = worn(ped);
++    if active_female_key() != "briana" || !briana_identity(&cur) || in_shop_or_wardrobe(now) {
++        wlog("Briana outfit slot refused: select Briana and leave the shop/wardrobe first".into());
++        return;
++    }
++    let Some(path) = briana_slot_path(slot) else { return };
++    if save {
++        let pin = Pin {
++            pieces: cur.iter().filter(|w| FULL_OUTFIT_STRIP.contains(&w.slot)).map(|w| (w.item, w.variant, w.slot)).collect(),
++            strip_slots: FULL_OUTFIT_STRIP,
++            baseline_native: Vec::new(),
++            topless: false,
++        };
++        if !validate_briana_pin(&pin) { wlog("Briana outfit slot refused: empty or invalid snapshot".into()); return; }
++        let line = serialize_pin_line(&pin).unwrap_or_default();
++        match std::fs::write(&path, format!("[briana]\n{line}\n")) {
++            Ok(()) => wlog(format!("Briana outfit slot {} saved: {} pieces", slot + 1, pin.pieces.len())),
++            Err(e) => wlog(format!("Briana outfit slot {} save failed: {e}", slot + 1)),
++        }
++    } else {
++        let Ok(text) = std::fs::read_to_string(&path) else { wlog(format!("Briana outfit slot {} is empty", slot + 1)); return; };
++        let pins = parse_pins_ini(&text, "briana");
++        if pins.len() != 1 || !validate_briana_pin(&pins[0]) {
++            wlog(format!("Briana outfit slot {} invalid", slot + 1));
++            return;
++        }
++        // Replace only Briana's active wardrobe pins; existing restoration waits for streamed assets.
++        save_pins_to_disk("briana", &pins);
++        arm_saved_pins_for_active_character("Briana outfit slot");
++        crate::undress::clear_taken_for_slots(FULL_OUTFIT_STRIP);
++        wlog(format!("Briana outfit slot {} load queued", slot + 1));
++    }
++}
++
+ /// Called by `swap::wears::outfit_entered` whenever ANY ped of Lucia's model is dressed.
+ /// Records non-player peds (e.g. the safehouse wardrobe preview/clone ped) so wardrobe previews
+ /// and equips update the onscreen ped in front of the wardrobe camera as well as `player_ped()`,
+@@ -1455,6 +1536,16 @@ pub(crate) fn in_shop_or_wardrobe(now: u64) -> bool {
+     STATE.try_lock().is_ok_and(|st| st.in_wardrobe)
+ }
+ 
++fn item_def_matches_slot(item: u32, slot: u32) -> bool {
++    let b = BASE.load(Ordering::Relaxed);
++    if b == 0 { return false; }
++    let def = unsafe {
++        let f: extern "win64" fn(u8, u32) -> usize = std::mem::transmute(b + RVA_ITEM_DEF);
++        f(0, item)
++    };
++    def != 0 && read::<u32>(def + 0x18) == Some(slot)
++}
++
+ pub(crate) fn item_def_exists(item: u32) -> bool {
+     let b = BASE.load(Ordering::Relaxed);
+     if b == 0 {
+@@ -2634,6 +2725,7 @@ fn ensure_own_nipples(cur: &[WornPiece], steps: &mut Vec<Step>) {
                  (VICKI_STAGE_SKIN, SLOT_VICKI_STAGE_SKIN),
              ]
          }
@@ -197,3 +465,136 @@
          _ => &[(LUCIA_NIPPLES, SLOT_BODYNIPPLES)],
      };
      for &(item, slot) in required {
+@@ -2657,6 +2749,7 @@ fn ensure_own_nipples(cur: &[WornPiece], steps: &mut Vec<Step>) {
+ fn build_target_steps(ped: usize, target: &[WornPiece], _topless: bool) -> Vec<Step> {
+     let cur = worn(ped);
+     let mut steps = Vec::new();
++    if active_female_key() == "briana" && !briana_identity(&cur) { return steps; }
+     // 1. Remove currently worn clothing pieces that are not in `target` (matching exact variant).
+     for p in &cur {
+         if FULL_OUTFIT_STRIP.contains(&p.slot)
+@@ -2736,6 +2829,7 @@ fn pin_has_new_native(pin: &Pin, cur: &[WornPiece]) -> bool {
+ fn build_pin_steps(ped: usize, pins: &[Pin], yield_tab: NativeTab) -> Vec<Step> {
+     let cur = worn(ped);
+     let mut steps: Vec<Step> = Vec::new();
++    if active_female_key() == "briana" && !briana_identity(&cur) { return steps; }
+     for pin in pins {
+         // Yield cleanly while browsing a conflicting native wardrobe tab on `preview_ped` (e.g.
+         // hovering Denim Shorts in Bottoms while a Bikini Bottom is pinned). Never skip active
+@@ -2779,6 +2873,7 @@ fn work(now: u64) {
+         return;
+     };
+     if !on_lucias_model(ped) {
++        BRIANA_JOB.lock().unwrap_or_else(|e| e.into_inner()).take();
+         let mut st = STATE.lock().unwrap_or_else(|e| e.into_inner());
+         st.on_mv_tab = false;
+         st.preview_dirty = false;
+@@ -2791,6 +2886,8 @@ fn work(now: u64) {
+         return;
+     }
+ 
++    handle_briana_slot(ped, now);
++
+     // 1. Expand pending preview/commit/restore action once required item defs are loaded,
+     //    re-apply pinned mix-and-match Mandy/Vicki pieces when native wardrobe tabs rebuild the ped,
+     //    and restore persisted pins cleanly after game restart / save load / character swap.
+@@ -3000,15 +3097,23 @@ fn work(now: u64) {
+             let due = st.reapply_pins_at.unwrap_or(now);
+             if now >= due && now.saturating_sub(st.last_reapply_ms) >= 200 {
+                 let p_cur = worn(ped);
+-                if p_cur.is_empty() {
++                if p_cur.is_empty() || (active_female_key() == "briana" && !briana_identity(&p_cur)) {
+                     // Wait for the game to finish putting the initial outfit on the ped.
+-                    st.reapply_pins_at = Some(now.saturating_add(300));
+-                    more_work = true;
++                    if active_female_key() == "briana" && now.saturating_sub(st.restore_since_ms) >= 15_000 {
++                        st.restore_needed = false;
++                        RESTORE_PENDING.store(false, Ordering::Release);
++                        wlog("Briana outfit restore failed: identity did not settle".into());
++                    } else {
++                        st.reapply_pins_at = Some(now.saturating_add(300));
++                        more_work = true;
++                    }
+                 } else {
+                     let all_ready = st
+                         .pins
+                         .iter()
+-                        .all(|pin| pin.pieces.iter().all(|&(item, _, _)| item_def_exists(item)));
++                        .all(|pin| pin.pieces.iter().all(|&(item, _, slot)| {
++                            if active_female_key() == "briana" { item_def_matches_slot(item, slot) } else { item_def_exists(item) }
++                        }));
+                     let elapsed = now.saturating_sub(st.restore_since_ms);
+                     if !all_ready && elapsed < 15_000 {
+                         if !st.restore_pack_asked || elapsed % 2000 < 350 {
+@@ -3019,6 +3124,11 @@ fn work(now: u64) {
+                         more_work = true;
+                     } else {
+                         st.reapply_pins_at = None;
++                        if active_female_key() == "briana" && !all_ready {
++                            st.restore_needed = false;
++                            RESTORE_PENDING.store(false, Ordering::Release);
++                            wlog("Briana outfit restore failed: item definitions did not load".into());
++                        } else {
+                         update_native_baseline(&mut st, &p_cur);
+                         let steps = build_pin_steps(ped, &st.pins, NativeTab::Unknown);
+                         if !steps.is_empty() && st.restore_attempts < 6 {
+@@ -3039,10 +3149,11 @@ fn work(now: u64) {
+                             st.last_restored_ped = ped;
+                             RESTORE_PENDING.store(false, Ordering::Release);
+                             wlog(format!(
+-                                "saved pins restore complete on ped={ped:#x} (attempts={}, all_ready={all_ready})",
+-                                st.restore_attempts
++                                "saved pins restore {} on ped={ped:#x} (attempts={}, all_ready={all_ready})",
++                                if steps.is_empty() && all_ready { "confirmed" } else { "not confirmed" }, st.restore_attempts
+                             ));
+                         }
++                        }
+                     }
+                 }
+             } else {
+@@ -3175,6 +3286,25 @@ pub fn install(base: usize) {
+             }
+         },
+     });
++    bbc_mods::switches::register_choice(bbc_mods::switches::Choice {
++        group: "Undress",
++        key: "briana.outfit_slot",
++        label: "Briana outfit slot",
++        help: "Choose one of eight private outfit slots, then use Save or Load below.",
++        values: || (1..=8).map(|i| format!("Slot {i}")).collect(),
++        get: || BRIANA_SLOT.load(Ordering::Relaxed),
++        set: |i| BRIANA_SLOT.store(i.min(7), Ordering::Relaxed),
++    });
++    bbc_mods::switches::register(bbc_mods::switches::Switch {
++        group: "Undress", key: "briana.save_outfit", label: "Briana: save selected slot",
++        help: "Save currently worn clothing and accessories to the selected slot. Leave shop menus first. Turn On to run once.",
++        get: || false, set: |on| { if on { queue_briana_slot(true); } },
++    });
++    bbc_mods::switches::register(bbc_mods::switches::Switch {
++        group: "Undress", key: "briana.load_outfit", label: "Briana: load selected slot",
++        help: "Load clothing and accessories from the selected slot. Leave shop menus first. Turn On to run once.",
++        get: || false, set: |on| { if on { queue_briana_slot(false); } },
++    });
+     tracing::info!("wardrobe: installed ('Mandy and Vicki' safehouse tab, {} entries)", MV_CATALOG.len());
+ }
+ 
+@@ -3182,6 +3312,19 @@ pub fn install(base: usize) {
+ mod tests {
+     use super::*;
+ 
++    #[test]
++    fn briana_outfit_slot_rejects_body_and_roundtrips_clothes() {
++        let mut pin = Pin {
++            pieces: vec![(0x1234, BASE_VARIANT, SLOT_SHOES), (0x5678, BASE_VARIANT, SLOT_RINGS)],
++            strip_slots: FULL_OUTFIT_STRIP, baseline_native: Vec::new(), topless: false,
++        };
++        assert!(validate_briana_pin(&pin));
++        let txt = format!("[briana]\n{}\n", serialize_pin_line(&pin).unwrap());
++        assert_eq!(parse_pins_ini(&txt, "briana")[0].pieces, pin.pieces);
++        pin.pieces.push((0x711c_e662, BASE_VARIANT, 0));
++        assert!(!validate_briana_pin(&pin));
++    }
++
+     #[test]
+     fn pins_ini_roundtrip_preserves_other_characters() {
+         let mandy_pins = vec![
