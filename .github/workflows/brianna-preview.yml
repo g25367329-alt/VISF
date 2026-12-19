@@ -1,7 +1,7 @@
-name: Jason and Briana Duo v5
+name: Briana Identity v6
 on:
   push:
-    branches: [briana-jason-duo-v5]
+    branches: [briana-identity-v6]
   workflow_dispatch:
 permissions:
   contents: read
@@ -23,6 +23,9 @@ jobs:
           git apply --check ../patches/brianna-v0.7.58.patch
           git apply ../patches/brianna-v0.7.58.patch
           git diff --check
+      - name: Test identity name mapping
+        working-directory: upstream
+        run: cargo test --lib --manifest-path Cargo.toml briana_name_tests
       - name: Test Character Swap
         working-directory: upstream
         run: cargo test --lib --manifest-path mods/undress-wardrobe/Cargo.toml
@@ -42,6 +45,6 @@ jobs:
           Get-FileHash dist/bbc_mods.dll,dist/salon_plus.dll -Algorithm SHA256 | Format-List | Out-File dist/SHA256.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: BBC-Mods-0.7.58-Jason-Briana-Duo-v5-Windows-x64
+          name: BBC-Mods-0.7.58-Briana-Identity-v6-Windows-x64
           path: dist/
           if-no-files-found: error
