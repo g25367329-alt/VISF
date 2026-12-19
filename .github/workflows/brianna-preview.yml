@@ -1,7 +1,7 @@
-name: Briana Name v7
+name: Briana Complete v8
 on:
   push:
-    branches: [briana-name-v7]
+    branches: [briana-complete-v8]
   workflow_dispatch:
 permissions:
   contents: read
@@ -26,6 +26,9 @@ jobs:
       - name: Test identity name mapping
         working-directory: upstream
         run: cargo test --lib --manifest-path Cargo.toml briana_name_tests
+      - name: Test UI image parser and mapping
+        working-directory: upstream
+        run: cargo test --lib --manifest-path Cargo.toml briana_image_tests
       - name: Test Character Swap
         working-directory: upstream
         run: cargo test --lib --manifest-path mods/undress-wardrobe/Cargo.toml
@@ -45,6 +48,6 @@ jobs:
           Get-FileHash dist/bbc_mods.dll,dist/salon_plus.dll -Algorithm SHA256 | Format-List | Out-File dist/SHA256.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: BBC-Mods-0.7.58-Briana-Name-v7-Windows-x64
+          name: BBC-Mods-0.7.58-Briana-Complete-v8-Windows-x64
           path: dist/
           if-no-files-found: error
