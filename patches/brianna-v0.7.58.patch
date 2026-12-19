@@ -100,21 +100,48 @@ index 5c0a68b..f6e1528 100644
              } else if worn_items.iter().any(|&it| it == VICKI_BODYUPPERS || it == VICKI_BODYLOWERS) {
                  Some(ProtagSlot::Vicky)
 diff --git a/mods/undress-wardrobe/src/swap/mod.rs b/mods/undress-wardrobe/src/swap/mod.rs
-index 30dfb71..9e15e24 100644
+index 30dfb71..dce75fb 100644
 --- a/mods/undress-wardrobe/src/swap/mod.rs
 +++ b/mods/undress-wardrobe/src/swap/mod.rs
-@@ -113,6 +113,26 @@ pub fn install(base: usize) {
-         get: || settings::character_index(0),
-         set: |i| settings::set_character(0, i),
-     });
-+    register_choice(Choice {
-+        group: GROUP,
+@@ -55,7 +55,7 @@ const GROUP: &str = "Undress";
+ 
+ /// For Undress: the model key of the character Lucia plays as (0 = Lucia herself).
+ pub fn lucia_plays_as() -> u64 {
+-    settings::character(0).key
++    if settings::restore() { 0 } else { settings::character(0).key }
+ }
+ 
+ /// For Undress: put Lucia-as-Vicki on Vicki's look 0x738ab724 (her nude model's outfit) for this session.
+@@ -85,10 +85,6 @@ pub fn load_wardrobe_pack(pack: u8) {
+     wears::load_wardrobe_pack(pack);
+ }
+ 
+-fn names(lead: usize) -> Vec<String> {
+-    settings::roster(lead).iter().map(|c| c.name.to_string()).collect()
+-}
+-
+ pub fn install(base: usize) {
+     if !wears::code_ready(base) {
+         tracing::warn!("character swap: the game's code is not where this mod knows it (another game version?): mod off");
+@@ -103,18 +99,26 @@ pub fn install(base: usize) {
+         return;
+     }
+     use bbc_mods::switches::{Choice, register_choice};
+-    let help_lead = "Play as this character: their face, body and hair, with the lead's own moves, phone and missions. They wear the lead's clothes from the wardrobe and shops; Undress takes them off.";
+     register_choice(Choice {
+         group: GROUP,
+-        key: "swap.lucia",
+-        label: "Lucia plays as",
+-        help: help_lead,
+-        values: || names(0),
+-        get: || settings::character_index(0),
+-        set: |i| settings::set_character(0, i),
 +        key: "swap.briana_look",
 +        label: "Briana: native outfit",
 +        help: "Select a native cs_briana outfit. Use after Briana has loaded; changes reset active wardrobe pins (saved outfit slots remain).",
 +        values: || {
 +            if settings::restore() || settings::character(0).key != settings::BRIANA_KEY || wears::status(0) != wears::READY {
-+                return vec!["Choose Briana first".into()];
++                return vec!["Briana: waiting for model".into()];
 +            }
 +            (0..wears::looks(0)).map(|i| format!("Native outfit {}", i + 1)).collect()
 +        },
@@ -126,41 +153,125 @@ index 30dfb71..9e15e24 100644
 +                settings::set_look(0, i);
 +            }
 +        },
-+    });
-     // ELEVEN 12-07: only Lucia, Mandy and Vicki for now (the "Jason plays as" row is gone; Jason stays himself).
-     settings::set_character(1, 0);
+     });
+-    // ELEVEN 12-07: only Lucia, Mandy and Vicki for now (the "Jason plays as" row is gone; Jason stays himself).
+-    settings::set_character(1, 0);
      let _ = std::thread::Builder::new().name("character-swap".into()).spawn(|| {
+         loop {
+             std::thread::sleep(std::time::Duration::from_secs(1));
+@@ -123,7 +127,7 @@ pub fn install(base: usize) {
+             }
+         }
+     });
+-    log("Character Swap installed (engine: Protagonist Swap alpha 1.4)");
++    log("Duo roster installed: Jason + cs_briana (female engine slot); Mandy/Vicki wardrobe retained");
+     tracing::info!("character swap: installed (pause menu > Mod Settings > Character Swap)");
+ }
+ 
 diff --git a/mods/undress-wardrobe/src/swap/settings.rs b/mods/undress-wardrobe/src/swap/settings.rs
-index bf21d38..3748440 100644
+index bf21d38..ad529fa 100644
 --- a/mods/undress-wardrobe/src/swap/settings.rs
 +++ b/mods/undress-wardrobe/src/swap/settings.rs
-@@ -29,12 +29,16 @@ pub struct Character {
+@@ -29,20 +29,16 @@ pub struct Character {
  /// The leads: 0 Lucia, 1 Jason.
  pub const LEADS: usize = 2;
  
 +// Story character cs_briana, verified in VISE and ghst-trainer model catalogs.
 +pub const BRIANA_KEY: u64 = 0x6a5a_1e6a_82d9_b48c;
 +
++// Two playable slots are retained for engine/save compatibility. Only their public
++// identities are fixed; the original game's NPC and protagonist records stay intact.
  const LUCIA_AS: &[Character] = &[
-     // ELEVEN 12-07: "only switch to lucia mandy and vicki for now so only 3 options" (Bae-Luxe 0x83b2_f7d6_6155_d398,
-     // Roxy 0x607d_06da_3e30_8a2c left out for now).
-     Character { id: "lucia", name: "Lucia (herself)", key: 0 },
-     Character { id: "mandy", name: "Mandy", key: 0x9546_0bfd_b390_7738 },
-     Character { id: "vicki", name: "Vicki", key: 0x6307_3d1e_e4a0_783a },
+-    // ELEVEN 12-07: "only switch to lucia mandy and vicki for now so only 3 options" (Bae-Luxe 0x83b2_f7d6_6155_d398,
+-    // Roxy 0x607d_06da_3e30_8a2c left out for now).
+-    Character { id: "lucia", name: "Lucia (herself)", key: 0 },
+-    Character { id: "mandy", name: "Mandy", key: 0x9546_0bfd_b390_7738 },
+-    Character { id: "vicki", name: "Vicki", key: 0x6307_3d1e_e4a0_783a },
 +    Character { id: "briana", name: "Briana (cs_briana)", key: BRIANA_KEY },
  ];
  const JASON_AS: &[Character] = &[
      Character { id: "jason", name: "Jason (himself)", key: 0 },
-@@ -123,7 +127,7 @@ const HEAD: &str = "\
+-    Character { id: "cal", name: "Cal", key: 0x78b2_6fde_4636_0cd8 },
+-    Character { id: "boobie", name: "Boobie Ike", key: 0x1ac3_3233_2a7e_7c3f },
+-    Character { id: "drequan", name: "Dre'Quan", key: 0x7bec_e054_2858_499b },
+-    Character { id: "raul", name: "Raul", key: 0x0520_920f_df95_1443 },
+-    Character { id: "brian", name: "Brian Heder", key: 0xb691_2a80_ed6c_91a8 },
+ ];
+ 
+ /// The characters offered for a lead.
+@@ -50,7 +46,7 @@ pub fn roster(lead: usize) -> &'static [Character] {
+     if lead == 0 { LUCIA_AS } else { JASON_AS }
+ }
+ 
+-/// Both leads start as themselves; a character is chosen in the menu.
++/// Each engine slot has one fixed playable identity.
+ static CHARACTER: [AtomicUsize; LEADS] = [AtomicUsize::new(0), AtomicUsize::new(0)];
+ static LOOK: [AtomicUsize; LEADS] = [AtomicUsize::new(0), AtomicUsize::new(0)];
+ /// On unless the file says off: Lucia's 2 (the wardrobe's things go on, an outfit made for
+@@ -116,18 +112,18 @@ pub fn swapped(lead: usize) -> bool {
+ 
+ /// Whether the character a lead plays as is shown as that lead (the two swap places).
+ pub fn swap_places() -> bool {
+-    PLACES.load(Relaxed)
++    false // Never swap the story NPC with Lucia in duo mode.
+ }
+ 
+ const HEAD: &str = "\
  ; Character Swap (pause menu > Mod Settings > Character Swap; engine from the Protagonist Swap mod). Read again while the game runs.
  ; The menu sets all of these; its changes are written here.
- ; mod: on, or off (both leads as the game has them).
+-; mod: on, or off (both leads as the game has them).
 -; lucia: lucia (herself), vicki, mandy, baelux, roxy.   lucia_look: that character's outfit, from 0.
-+; lucia: lucia (herself), vicki, mandy, briana.   lucia_look: that character's outfit, from 0.
++; mod: on (Briana and Jason), or off ONLY as manual recovery if needed.
++; Fixed playable roster: Briana (female slot), Jason (male slot). lucia_look: Briana outfit, from 0.
  ; wardrobe: off (always the look above) or on (the game's wardrobe, barber and shops on Lucia).
  ; jason_wardrobe: off or on, the same for Jason.
- ; jason: jason (himself), cal, boobie, drequan, raul, brian.   jason_look: that character's outfit, from 0.
-@@ -190,8 +194,11 @@ pub fn reload() -> Option<String> {
+-; jason: jason (himself), cal, boobie, drequan, raul, brian.   jason_look: that character's outfit, from 0.
+-; swap_places: on, the character a lead plays as is shown as that lead (no doubles in scenes); off, as the game has them.
++; jason: fixed to Jason. jason_look: retained for compatibility.
++; swap_places is always off; story NPC models are not swapped.
+ ; lucia_was_swapped, jason_was_swapped: kept by the mod (yes once that lead has played as someone else: only then is their own look given back).
+ ";
+ 
+@@ -140,7 +136,7 @@ pub fn file() -> Option<PathBuf> {
+     } else {
+         dir
+     };
+-    Some(root.join("character-swap.ini"))
++    Some(root.join("character-swap-duo.ini"))
+ }
+ 
+ fn text_now() -> String {
+@@ -176,22 +172,37 @@ fn summary() -> String {
+     )
+ }
+ 
++fn configured_briana(text: &str) -> bool {
++    text.lines().filter_map(|line| {
++        let (key, value) = line.split(';').next()?.split_once('=')?;
++        key.trim().eq_ignore_ascii_case("lucia").then(|| value.trim().to_ascii_lowercase())
++    }).last().is_some_and(|id| id == "briana" || id == "brianna")
++}
++
+ /// Reads the file (writing one if there is none). Returns a line for the log when something
+ /// changed.
+ pub fn reload() -> Option<String> {
+     let _held = FILE.lock().unwrap_or_else(|e| e.into_inner());
+     let path = file()?;
+-    if !path.exists() {
+-        let _ = std::fs::write(&path, text_now());
+-    }
+-    let text = std::fs::read_to_string(&path).ok()?;
++    // Import the previous v4 config once, without rewriting it. A legacy outfit index
++    // belongs to Briana only if that file actually selected Briana.
++    let migrating = !path.exists();
++    let text = if migrating {
++        std::fs::read_to_string(path.with_file_name("character-swap.ini")).unwrap_or_default()
++    } else {
++        std::fs::read_to_string(&path).ok()?
++    };
+     let before = summary();
++    let legacy_briana = configured_briana(&text);
+     for line in text.lines() {
          let line = line.split(';').next().unwrap_or("").trim();
          let Some((k, v)) = line.split_once('=') else { continue };
          let (k, v) = (k.trim().to_ascii_lowercase(), v.trim().to_ascii_lowercase());
@@ -174,7 +285,38 @@ index bf21d38..3748440 100644
          match k.as_str() {
              "mod" => RESTORE.store(matches!(v.as_str(), "off" | "0"), Relaxed),
              "wardrobe" | "lucia_wardrobe" => WARDROBE[0].store(
-@@ -262,7 +269,8 @@ pub fn reload() -> Option<String> {
+@@ -242,6 +253,19 @@ pub fn reload() -> Option<String> {
+             _ => {}
+         }
+     }
++    if migrating {
++        RESTORE.store(false, Relaxed);
++        if !legacy_briana {
++            LOOK[0].store(0, Relaxed);
++            PICKED[0].store(false, Relaxed);
++        }
++        // Never import a stale secondary identity.
++        CHARACTER[0].store(0, Relaxed);
++        CHARACTER[1].store(0, Relaxed);
++        LOOK[1].store(0, Relaxed);
++        PICKED[1].store(false, Relaxed);
++        SWAPPED[1].store(false, Relaxed);
++    }
+     // A file of an earlier version, or one written by hand, with a character for Lucia: she has
+     // played as someone else. Kept in the file from here on.
+     for lead in 0..LEADS {
+@@ -249,8 +273,9 @@ pub fn reload() -> Option<String> {
+             save();
+         }
+     }
++    if migrating { save(); }
+     let after = summary();
+-    (after != before).then_some(after)
++    (migrating || after != before).then_some(after)
+ }
+ 
+ /// The menu's changes: applied at once and written to the file, so the next start keeps them.
+@@ -262,7 +287,8 @@ pub fn reload() -> Option<String> {
  /// the wardrobe on in the menu gives the clothes back to the game. The last of the two wins.
  pub fn set_look(lead: usize, n: usize) {
      let _held = FILE.lock().unwrap_or_else(|e| e.into_inner());
@@ -184,6 +326,34 @@ index bf21d38..3748440 100644
      WARDROBE[lead].store(0, Relaxed);
      PICKED[lead].store(true, Relaxed);
      save();
+@@ -332,3 +358,27 @@ fn save() {
+         let _ = std::fs::rename(&tmp, &path);
+     }
+ }
++
++
++#[cfg(test)]
++mod duo_tests {
++    use super::*;
++    #[test]
++    fn only_two_playable_identities() {
++        assert_eq!(roster(0).len(), 1);
++        assert_eq!(roster(0)[0].key, BRIANA_KEY);
++        assert_eq!(roster(1).len(), 1);
++        assert_eq!(roster(1)[0].id, "jason");
++        assert_eq!(roster(1)[0].key, 0);
++        assert!(!swap_places());
++    }
++    #[test]
++    fn migration_keeps_only_briana_look() {
++        assert!(configured_briana("lucia = BRIANA ; old file"));
++        assert!(configured_briana("lucia = brianna"));
++        assert!(!configured_briana("lucia = mandy\nlucia_look = 14"));
++        assert!(!configured_briana("lucia = vicki"));
++        assert!(!configured_briana("lucia = lucia"));
++        assert!(!configured_briana("lucia = briana\nlucia = lucia"));
++    }
++}
 diff --git a/mods/undress-wardrobe/src/swap/wears.rs b/mods/undress-wardrobe/src/swap/wears.rs
 index 0c84d89..0bf99dc 100644
 --- a/mods/undress-wardrobe/src/swap/wears.rs
@@ -333,7 +503,7 @@ index e29bd3d..21358ca 100644
          }
          let batch: Vec<Step> = back.into_iter().map(|piece| Step { piece, add: true }).collect();
 diff --git a/mods/undress-wardrobe/src/wardrobe.rs b/mods/undress-wardrobe/src/wardrobe.rs
-index 48136a4..c74c0ae 100644
+index 48136a4..176b746 100644
 --- a/mods/undress-wardrobe/src/wardrobe.rs
 +++ b/mods/undress-wardrobe/src/wardrobe.rs
 @@ -1092,7 +1092,8 @@ fn load_pins_from_disk(character: &str) -> Vec<Pin> {
@@ -552,6 +722,15 @@ index 48136a4..c74c0ae 100644
                      }
                  }
              } else {
+@@ -3166,7 +3277,7 @@ pub fn install(base: usize) {
+         group: "Undress",
+         key: "wardrobe.mv_tab",
+         label: "Mandy & Vicki Wardrobe Tab",
+-        help: "Adds a 'Mandy and Vicki' mix-and-match tab with 33 outfits & pieces to Lucia/Mandy/Vicki's safehouse wardrobe.",
++        help: "Adds a 'Mandy and Vicki' clothing-only tab with 33 outfits & pieces to Briana's safehouse wardrobe.",
+         get: || MV_TAB_ON.load(Ordering::Relaxed),
+         set: |on| {
+             MV_TAB_ON.store(on, Ordering::Relaxed);
 @@ -3175,6 +3286,25 @@ pub fn install(base: usize) {
              }
          },
