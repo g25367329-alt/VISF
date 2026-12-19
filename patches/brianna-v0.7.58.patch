@@ -100,7 +100,7 @@ index 5c0a68b..f6e1528 100644
              } else if worn_items.iter().any(|&it| it == VICKI_BODYUPPERS || it == VICKI_BODYLOWERS) {
                  Some(ProtagSlot::Vicky)
 diff --git a/mods/undress-wardrobe/src/swap/mod.rs b/mods/undress-wardrobe/src/swap/mod.rs
-index 30dfb71..dce75fb 100644
+index 11abee6..c2c92d2 100644
 --- a/mods/undress-wardrobe/src/swap/mod.rs
 +++ b/mods/undress-wardrobe/src/swap/mod.rs
 @@ -55,7 +55,7 @@ const GROUP: &str = "Undress";
@@ -159,7 +159,7 @@ index 30dfb71..dce75fb 100644
      let _ = std::thread::Builder::new().name("character-swap".into()).spawn(|| {
          loop {
              std::thread::sleep(std::time::Duration::from_secs(1));
-@@ -123,7 +127,7 @@ pub fn install(base: usize) {
+@@ -123,6 +127,6 @@ pub fn install(base: usize) {
              }
          }
      });
@@ -167,7 +167,6 @@ index 30dfb71..dce75fb 100644
 +    log("Duo roster installed: Jason + cs_briana (female engine slot); Mandy/Vicki wardrobe retained");
      tracing::info!("character swap: installed (pause menu > Mod Settings > Character Swap)");
  }
- 
 diff --git a/mods/undress-wardrobe/src/swap/settings.rs b/mods/undress-wardrobe/src/swap/settings.rs
 index bf21d38..ad529fa 100644
 --- a/mods/undress-wardrobe/src/swap/settings.rs
