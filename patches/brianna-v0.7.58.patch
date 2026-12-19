@@ -1,0 +1,203 @@
+--- a/mods/undress-wardrobe/src/swap/settings.rs
++++ b/mods/undress-wardrobe/src/swap/settings.rs
+@@ -29,12 +29,16 @@
+ /// The leads: 0 Lucia, 1 Jason.
+ pub const LEADS: usize = 2;
+ 
++pub const BRIANNA_KEY: u64 = 0x21b7_0666_a251_1c22;
++pub const BRIANNA_LOOK: u32 = 0x327b_71ad;
++
+ const LUCIA_AS: &[Character] = &[
+     // ELEVEN 12-07: "only switch to lucia mandy and vicki for now so only 3 options" (Bae-Luxe 0x83b2_f7d6_6155_d398,
+     // Roxy 0x607d_06da_3e30_8a2c left out for now).
+     Character { id: "lucia", name: "Lucia (herself)", key: 0 },
+     Character { id: "mandy", name: "Mandy", key: 0x9546_0bfd_b390_7738 },
+     Character { id: "vicki", name: "Vicki", key: 0x6307_3d1e_e4a0_783a },
++    Character { id: "brianna", name: "Brianna", key: BRIANNA_KEY },
+ ];
+ const JASON_AS: &[Character] = &[
+     Character { id: "jason", name: "Jason (himself)", key: 0 },
+@@ -123,7 +127,7 @@
+ ; Character Swap (pause menu > Mod Settings > Character Swap; engine from the Protagonist Swap mod). Read again while the game runs.
+ ; The menu sets all of these; its changes are written here.
+ ; mod: on, or off (both leads as the game has them).
+-; lucia: lucia (herself), vicki, mandy, baelux, roxy.   lucia_look: that character's outfit, from 0.
++; lucia: lucia (herself), vicki, mandy, brianna.   lucia_look: that character's outfit, from 0.
+ ; wardrobe: off (always the look above) or on (the game's wardrobe, barber and shops on Lucia).
+ ; jason_wardrobe: off or on, the same for Jason.
+ ; jason: jason (himself), cal, boobie, drequan, raul, brian.   jason_look: that character's outfit, from 0.
+--- a/mods/undress-wardrobe/src/swap/wears.rs
++++ b/mods/undress-wardrobe/src/swap/wears.rs
+@@ -95,6 +95,8 @@
+ 
+ static BASE: AtomicUsize = AtomicUsize::new(0);
+ static WEARS_SAID: AtomicU64 = AtomicU64::new(0);
++// IDs learned from the exact profile only after the actual player is wearing it.
++static BRIANNA_IDENTITY: Mutex<Option<[u32; 3]>> = Mutex::new(None);
+ static WEARS_LAST: Mutex<Option<((u64, [u8; 12], u8, u32), std::time::Instant)>> = Mutex::new(None);
+ static WEARS_SKIPPED: AtomicU64 = AtomicU64::new(0);
+ const WEARS_RUN: std::time::Duration = std::time::Duration::from_millis(1000);
+@@ -270,6 +272,16 @@
+     (look, u32::from_le_bytes([look[4], look[5], look[6], look[7]]))
+ }
+ 
++fn profile_index(key: u64, count: usize, requested: usize, mut outfit_id: impl FnMut(usize) -> u32) -> Option<usize> {
++    if key == settings::BRIANNA_KEY {
++        (0..count).find(|&i| outfit_id(i) == settings::BRIANNA_LOOK)
++    } else if count > 0 {
++        Some(requested.min(count - 1))
++    } else {
++        None
++    }
++}
++
+ /// Has the game load a look's files for a model, as its make-the-player routine does.
+ fn ask_files(number: u32, look: usize) {
+     let out: &'static mut [u8; 0x40] = Box::leak(Box::new([0u8; 0x40]));
+@@ -400,7 +412,16 @@
+         if let Some(b) = bikini {
+             say(format_args!("{} wears: {who}'s bikini is look {b}", self.name));
+         }
+-        let index = settings::look(self.index).min(count - 1);
++        let Some(index) = profile_index(key, count, settings::look(self.index), |i| {
++            let (l, _) = look_of(other.number, i);
++            u32::from_le_bytes(l[..4].try_into().unwrap())
++        }) else {
++            self.looks.store(0, Relaxed);
++            self.status.store(NO_LOOKS, Relaxed);
++            self.other.store(key, Relaxed);
++            say(format_args!("{who}: exact Pester outfit 0x327b71ad missing; refusing a different NPC look"));
++            return false;
++        };
+         let (new, _) = look_of(other.number, index);
+         let look = match self.look.load(Relaxed) {
+             0 => {
+@@ -466,7 +487,10 @@
+             return;
+         };
+         let count = self.looks.load(Relaxed).max(1);
+-        let index = settings::look(self.index).min(count - 1);
++        let Some(index) = profile_index(self.other.load(Relaxed), count, settings::look(self.index), |i| {
++            let (l, _) = look_of(other.number, i);
++            u32::from_le_bytes(l[..4].try_into().unwrap())
++        }) else { return };
+         let (new, under) = look_of(other.number, index);
+         if under as usize != self.filed.load(Relaxed) {
+             say(format_args!("{} wears: {} has no look {index}: the look stays as it is", self.name, settings::character(self.index).name));
+@@ -621,6 +645,10 @@
+             }
+             return None;
+         }
++        if self.other.load(Relaxed) == settings::BRIANNA_KEY && !composed {
++            let id = mem::u32(appearance as usize)?;
++            if id != settings::BRIANNA_LOOK { return Some(self.look.load(Relaxed) as u64); }
++        }
+         (filed as usize != self.filed.load(Relaxed)).then(|| self.look.load(Relaxed) as u64)
+     }
+ 
+@@ -631,7 +659,7 @@
+     /// the lead's own default look in its place the ped showed as Lucia.
+     fn played(&self) -> bool {
+         let key = settings::character(self.index).key;
+-        settings::swap_places() && key != 0 && !settings::restore() && self.other.load(Relaxed) == key && self.status.load(Relaxed) == READY
++        settings::swap_places() && key != 0 && key != settings::BRIANNA_KEY && !settings::restore() && self.other.load(Relaxed) == key && self.status.load(Relaxed) == READY
+     }
+ 
+     /// "Swap places": the look to put on a ped of the character this lead plays as, in place of
+@@ -875,7 +903,8 @@
+         0x614a_8cef, 0x4d15_6356, 0x49ac_91c5, 0xb233_fc57,
+         0x85de_0416, 0x9349_b1d7, 0x56c8_472f, 0x1036_32d5,
+     ];
+-    pieces.iter().any(|(c, _)| OTHER_BODY.contains(c))
++    pieces.iter().any(|(c, _)| OTHER_BODY.contains(c)) ||
++        BRIANNA_IDENTITY.lock().ok().and_then(|id| *id).is_some_and(|id| pieces.iter().any(|(c, _)| *c == id[0]))
+ }
+ 
+ /// Whether `pieces` hold the swapped character's own bodyuppers + bodylowers + head pieces
+@@ -885,6 +914,7 @@
+     match key {
+         MANDY_KEY => has(0x806b_7d17) && has(0x2d33_8191) && has(0xda41_b1ae),
+         VICKI_KEY => has(0x0e90_6361) && has(0x322b_75c7) && has(0xe76e_e9cc),
++        settings::BRIANNA_KEY => BRIANNA_IDENTITY.lock().ok().and_then(|id| *id).is_some_and(|id| id.into_iter().all(has)),
+         _ => false,
+     }
+ }
+@@ -1292,6 +1322,23 @@
+             if empty {
+                 lead.note_pieces(look, "");
+             }
++            if lead.index == 0 && settings::character(0).key == settings::BRIANNA_KEY
++                && lead.other.load(Relaxed) == settings::BRIANNA_KEY
++                && mem::u32(look) == Some(settings::BRIANNA_LOOK) {
++                let player = local_player() as usize;
++                if mem::u64(player + 0x20) == Some(lead.record.load(Relaxed) as u64) {
++                    if let Some(id) = crate::wardrobe::profile_body_ids(player) {
++                        if lead.wearing_pieces.lock().is_ok_and(|base| id.iter().all(|i| base.iter().any(|(c, _)| c == i))) {
++                            if let Ok(mut known) = BRIANNA_IDENTITY.lock() {
++                                if *known != Some(id) {
++                                    say(format_args!("Brianna exact profile body IDs verified against live player: {id:08x?}"));
++                                    *known = Some(id);
++                                }
++                            }
++                        }
++                    }
++                }
++            }
+             let bikini = lead
+                 .wearing_pieces
+                 .lock()
+@@ -1432,3 +1479,15 @@
+         && call(WRAPPER_DRESS_SITE, APPLY_OUTFIT)
+         && call(EVERY_FRAME_SITE, EVERY_FRAME_TARGET)
+ }
++
++#[cfg(test)]
++mod brianna_profile_tests {
++    use super::*;
++    #[test]
++    fn exact_profile_not_same_model_other_outfit() {
++        let ids = [0xca18_20e8, settings::BRIANNA_LOOK, 0x1234];
++        assert_eq!(profile_index(settings::BRIANNA_KEY, ids.len(), 0, |i| ids[i]), Some(1));
++        assert_eq!(profile_index(settings::BRIANNA_KEY, 1, 0, |i| ids[i]), None);
++        assert_eq!(profile_index(MANDY_KEY, ids.len(), 2, |i| ids[i]), Some(2));
++    }
++}
+--- a/mods/undress-wardrobe/src/undress.rs
++++ b/mods/undress-wardrobe/src/undress.rs
+@@ -392,6 +392,7 @@
+ /// Bottoms (2) / Underwear (3) below.
+ fn nude_for(i: usize) -> &'static [(u32, u32)] {
+     let who = crate::swap::lucia_plays_as();
++    if who == crate::swap::settings::BRIANNA_KEY { return &[]; }
+     match i {
+         0 | 1 if who == VICKI_MODEL => VICKI_TOP,
+         0 | 1 if who == MANDY_MODEL => MANDY_TOP,
+--- a/mods/undress-wardrobe/src/wardrobe.rs
++++ b/mods/undress-wardrobe/src/wardrobe.rs
+@@ -1446,6 +1446,18 @@
+     out
+ }
+ 
++// Read identity only from the actual composed player; caller verifies it against the exact look.
++pub(crate) fn profile_body_ids(ped: usize) -> Option<[u32; 3]> {
++    if BASE.load(Ordering::Relaxed) == 0 || !on_lucias_model(ped) { return None; }
++    let pieces = worn(ped);
++    let unique = |slot| {
++        let mut found = pieces.iter().filter(|p| p.slot == slot).map(|p| p.item);
++        let first = found.next()?;
++        (first != 0 && found.all(|i| i == first)).then_some(first)
++    };
++    Some([unique(0x378a_d10c)?, unique(0x3817_131d)?, unique(0x4492_5bfd)?])
++}
++
+ /// Returns true while the player is inside the safehouse wardrobe or a clothing store menu,
+ /// so `undress` pauses its keep-off loop and syncs newly equipped clothes on exit.
+ pub(crate) fn in_shop_or_wardrobe(now: u64) -> bool {
+@@ -2634,6 +2646,7 @@
+                 (VICKI_STAGE_SKIN, SLOT_VICKI_STAGE_SKIN),
+             ]
+         }
++        crate::swap::settings::BRIANNA_KEY => &[], // Do not substitute Lucia's skin overlay.
+         _ => &[(LUCIA_NIPPLES, SLOT_BODYNIPPLES)],
+     };
+     for &(item, slot) in required {
