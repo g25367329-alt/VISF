@@ -5,7 +5,7 @@
 -name = "lucia-emotes"
 -version = "0.1.1"
 +name = "briana-dance"
-+version = "0.2.4"
++version = "0.2.6"
  edition = "2024"
  license = "GPL-3.0-or-later"
 -description = "Lucia Native Emote, Twerk & Seductive Pose Wheel (Native anim.rpf + Custom .panim Solo Poses, VODKA + LARP)"
@@ -63,7 +63,15 @@
      count
  }
  
-@@ -348,461 +348,295 @@
+@@ -319,6 +319,7 @@
+     pub dict: &'static str,
+     pub clip: &'static str,
+     pub looping: bool,
++    pub duration_ms: u32,
+ }
+ 
+ impl NativeClip {
+@@ -348,461 +349,444 @@
      pub kind: SlotKind,
  }
  
@@ -178,9 +186,21 @@
 -        looping: true,
 -    },
 +const DANCE_0: &[NativeClip] = &[
-+    NativeClip { label: "Standing Twerk", dict: "scripted@non_interactive_events@ped_twerk@showoff_twerk", clip: "1f_standing_loop_ped_00", looping: true },
-+    NativeClip { label: "Street Twerk (Style A)", dict: "ambient@scenarios@stand@dance@twerk@female_a@average@base", clip: "base", looping: true },
-+    NativeClip { label: "Street Twerk (Style B)", dict: "ambient@scenarios@stand@dance@twerk@female_b@average@base", clip: "base", looping: true },
++    NativeClip { label: "Standing Twerk", dict: "scripted@non_interactive_events@ped_twerk@showoff_twerk", clip: "1f_standing_loop_ped_00", looping: true, duration_ms: 0 },
++    NativeClip { label: "Street Twerk (Style A)", dict: "ambient@scenarios@stand@dance@twerk@female_a@average@base", clip: "base", looping: true, duration_ms: 0 },
++    NativeClip { label: "Street Twerk (Style B)", dict: "ambient@scenarios@stand@dance@twerk@female_b@average@base", clip: "base", looping: true, duration_ms: 0 },
++    NativeClip { label: "Street Twerk A A", dict: "ambient@scenarios@stand@dance@twerk@female_a@average@idles@idle_lo", clip: "idle_a", looping: false, duration_ms: 12000 },
++    NativeClip { label: "Street Twerk A B", dict: "ambient@scenarios@stand@dance@twerk@female_a@average@idles@idle_lo", clip: "idle_b", looping: false, duration_ms: 12500 },
++    NativeClip { label: "Street Twerk A C", dict: "ambient@scenarios@stand@dance@twerk@female_a@average@idles@idle_lo", clip: "idle_c", looping: false, duration_ms: 14833 },
++    NativeClip { label: "Street Twerk A D", dict: "ambient@scenarios@stand@dance@twerk@female_a@average@idles@idle_med", clip: "idle_d", looping: false, duration_ms: 21867 },
++    NativeClip { label: "Street Twerk A E", dict: "ambient@scenarios@stand@dance@twerk@female_a@average@idles@idle_med", clip: "idle_e", looping: false, duration_ms: 15300 },
++    NativeClip { label: "Street Twerk A F", dict: "ambient@scenarios@stand@dance@twerk@female_a@average@idles@idle_med", clip: "idle_f", looping: false, duration_ms: 23767 },
++    NativeClip { label: "Street Twerk B A", dict: "ambient@scenarios@stand@dance@twerk@female_b@average@idles@idle_lo", clip: "idle_a", looping: false, duration_ms: 5733 },
++    NativeClip { label: "Street Twerk B B", dict: "ambient@scenarios@stand@dance@twerk@female_b@average@idles@idle_lo", clip: "idle_b", looping: false, duration_ms: 4600 },
++    NativeClip { label: "Street Twerk B C", dict: "ambient@scenarios@stand@dance@twerk@female_b@average@idles@idle_lo", clip: "idle_c", looping: false, duration_ms: 12233 },
++    NativeClip { label: "Street Twerk B D", dict: "ambient@scenarios@stand@dance@twerk@female_b@average@idles@idle_med", clip: "idle_d", looping: false, duration_ms: 15867 },
++    NativeClip { label: "Street Twerk B E", dict: "ambient@scenarios@stand@dance@twerk@female_b@average@idles@idle_med", clip: "idle_e", looping: false, duration_ms: 18033 },
++    NativeClip { label: "Street Twerk B F", dict: "ambient@scenarios@stand@dance@twerk@female_b@average@idles@idle_med", clip: "idle_f", looping: false, duration_ms: 8267 },
  ];
  
 -// --- Slot 1: SEDUCTIVE DANCE (13 verified hip-hop, latin & cage clips) ---
@@ -264,7 +284,7 @@
 -        looping: true,
 -    },
 +const DANCE_1: &[NativeClip] = &[
-+    NativeClip { label: "Hands-on-Ground Twerk", dict: "scripted@non_interactive_events@ped_twerk@showoff_twerk", clip: "1f_hands_on_ground_loop_ped_00", looping: true },
++    NativeClip { label: "Hands-on-Ground Twerk", dict: "scripted@non_interactive_events@ped_twerk@showoff_twerk", clip: "1f_hands_on_ground_loop_ped_00", looping: true, duration_ms: 0 },
  ];
  
 -// --- Slot 2: STRIP & TEASE (17 verified private-dance, strip-tease & VIP clips) ---
@@ -272,31 +292,168 @@
 -    NativeClip {
 -        label: "Front Grind Loop",
 +const DANCE_2: &[NativeClip] = &[
-+    NativeClip { label: "Sexy Hip-Hop (Max)", dict: "ambient@scenarios@stand@dance@hiphop@sexy@max@female_a@average@base", clip: "base", looping: true },
-+    NativeClip { label: "Sexy Hip-Hop (High)", dict: "ambient@scenarios@stand@dance@hiphop@sexy@high@female_a@average@base", clip: "base", looping: true },
-+    NativeClip { label: "Sexy Hip-Hop (Med)", dict: "ambient@scenarios@stand@dance@hiphop@sexy@med@female_a@average@base", clip: "base", looping: true },
-+    NativeClip { label: "Sexy Hip-Hop (Low)", dict: "ambient@scenarios@stand@dance@hiphop@sexy@low@female_a@average@base", clip: "base", looping: true },
++    NativeClip { label: "Sexy Hip-Hop (Max)", dict: "ambient@scenarios@stand@dance@hiphop@sexy@max@female_a@average@base", clip: "base", looping: true, duration_ms: 0 },
++    NativeClip { label: "Sexy Hip-Hop (High)", dict: "ambient@scenarios@stand@dance@hiphop@sexy@high@female_a@average@base", clip: "base", looping: true, duration_ms: 0 },
++    NativeClip { label: "Sexy Hip-Hop (Med)", dict: "ambient@scenarios@stand@dance@hiphop@sexy@med@female_a@average@base", clip: "base", looping: true, duration_ms: 0 },
++    NativeClip { label: "Sexy Hip-Hop (Low)", dict: "ambient@scenarios@stand@dance@hiphop@sexy@low@female_a@average@base", clip: "base", looping: true, duration_ms: 0 },
++    NativeClip { label: "Hiphop high A", dict: "ambient@scenarios@stand@dance@hiphop@sexy@high@female_a@average@idles@idle_lo", clip: "idle_a", looping: false, duration_ms: 8033 },
++    NativeClip { label: "Hiphop high B", dict: "ambient@scenarios@stand@dance@hiphop@sexy@high@female_a@average@idles@idle_lo", clip: "idle_b", looping: false, duration_ms: 10700 },
++    NativeClip { label: "Hiphop high C", dict: "ambient@scenarios@stand@dance@hiphop@sexy@high@female_a@average@idles@idle_lo", clip: "idle_c", looping: false, duration_ms: 8367 },
++    NativeClip { label: "Hiphop high D", dict: "ambient@scenarios@stand@dance@hiphop@sexy@high@female_a@average@idles@idle_med", clip: "idle_d", looping: false, duration_ms: 13400 },
++    NativeClip { label: "Hiphop high E", dict: "ambient@scenarios@stand@dance@hiphop@sexy@high@female_a@average@idles@idle_med", clip: "idle_e", looping: false, duration_ms: 6933 },
++    NativeClip { label: "Hiphop high F", dict: "ambient@scenarios@stand@dance@hiphop@sexy@high@female_a@average@idles@idle_med", clip: "idle_f", looping: false, duration_ms: 12100 },
++    NativeClip { label: "Hiphop low A", dict: "ambient@scenarios@stand@dance@hiphop@sexy@low@female_a@average@idles@idle_lo", clip: "idle_a", looping: false, duration_ms: 6667 },
++    NativeClip { label: "Hiphop low B", dict: "ambient@scenarios@stand@dance@hiphop@sexy@low@female_a@average@idles@idle_lo", clip: "idle_b", looping: false, duration_ms: 9167 },
++    NativeClip { label: "Hiphop low C", dict: "ambient@scenarios@stand@dance@hiphop@sexy@low@female_a@average@idles@idle_lo", clip: "idle_c", looping: false, duration_ms: 17867 },
++    NativeClip { label: "Hiphop low D", dict: "ambient@scenarios@stand@dance@hiphop@sexy@low@female_a@average@idles@idle_med", clip: "idle_d", looping: false, duration_ms: 10767 },
++    NativeClip { label: "Hiphop low E", dict: "ambient@scenarios@stand@dance@hiphop@sexy@low@female_a@average@idles@idle_med", clip: "idle_e", looping: false, duration_ms: 10600 },
++    NativeClip { label: "Hiphop low F", dict: "ambient@scenarios@stand@dance@hiphop@sexy@low@female_a@average@idles@idle_med", clip: "idle_f", looping: false, duration_ms: 18200 },
++    NativeClip { label: "Hiphop max A", dict: "ambient@scenarios@stand@dance@hiphop@sexy@max@female_a@average@idles@idle_lo", clip: "idle_a", looping: false, duration_ms: 3633 },
++    NativeClip { label: "Hiphop max B", dict: "ambient@scenarios@stand@dance@hiphop@sexy@max@female_a@average@idles@idle_lo", clip: "idle_b", looping: false, duration_ms: 4767 },
++    NativeClip { label: "Hiphop max C", dict: "ambient@scenarios@stand@dance@hiphop@sexy@max@female_a@average@idles@idle_lo", clip: "idle_c", looping: false, duration_ms: 7433 },
++    NativeClip { label: "Hiphop max D", dict: "ambient@scenarios@stand@dance@hiphop@sexy@max@female_a@average@idles@idle_med", clip: "idle_d", looping: false, duration_ms: 2933 },
++    NativeClip { label: "Hiphop max E", dict: "ambient@scenarios@stand@dance@hiphop@sexy@max@female_a@average@idles@idle_med", clip: "idle_e", looping: false, duration_ms: 6133 },
++    NativeClip { label: "Hiphop max F", dict: "ambient@scenarios@stand@dance@hiphop@sexy@max@female_a@average@idles@idle_med", clip: "idle_f", looping: false, duration_ms: 5500 },
++    NativeClip { label: "Hiphop med A", dict: "ambient@scenarios@stand@dance@hiphop@sexy@med@female_a@average@idles@idle_lo", clip: "idle_a", looping: false, duration_ms: 4967 },
++    NativeClip { label: "Hiphop med B", dict: "ambient@scenarios@stand@dance@hiphop@sexy@med@female_a@average@idles@idle_lo", clip: "idle_b", looping: false, duration_ms: 5667 },
++    NativeClip { label: "Hiphop med C", dict: "ambient@scenarios@stand@dance@hiphop@sexy@med@female_a@average@idles@idle_lo", clip: "idle_c", looping: false, duration_ms: 5667 },
++    NativeClip { label: "Hiphop med D", dict: "ambient@scenarios@stand@dance@hiphop@sexy@med@female_a@average@idles@idle_med", clip: "idle_d", looping: false, duration_ms: 7133 },
++    NativeClip { label: "Hiphop med E", dict: "ambient@scenarios@stand@dance@hiphop@sexy@med@female_a@average@idles@idle_med", clip: "idle_e", looping: false, duration_ms: 5300 },
++    NativeClip { label: "Hiphop med F", dict: "ambient@scenarios@stand@dance@hiphop@sexy@med@female_a@average@idles@idle_med", clip: "idle_f", looping: false, duration_ms: 10067 },
 +];
 +
 +const DANCE_3: &[NativeClip] = &[
-+    NativeClip { label: "Sexy Latin (High)", dict: "ambient@scenarios@stand@dance@latin@sexy@high@female_a@average@base", clip: "base", looping: true },
-+    NativeClip { label: "Sexy Latin (Hands Up)", dict: "ambient@scenarios@stand@dance@latin@sexy@handsinair@high@female_a@average@base", clip: "base", looping: true },
-+    NativeClip { label: "Sexy Latin (Slow)", dict: "ambient@scenarios@stand@dance@latin@sexy@low@female_a@average@base", clip: "base", looping: true },
++    NativeClip { label: "Sexy Latin (High)", dict: "ambient@scenarios@stand@dance@latin@sexy@high@female_a@average@base", clip: "base", looping: true, duration_ms: 0 },
++    NativeClip { label: "Sexy Latin (Hands Up)", dict: "ambient@scenarios@stand@dance@latin@sexy@handsinair@high@female_a@average@base", clip: "base", looping: true, duration_ms: 0 },
++    NativeClip { label: "Sexy Latin (Slow)", dict: "ambient@scenarios@stand@dance@latin@sexy@low@female_a@average@base", clip: "base", looping: true, duration_ms: 0 },
++    NativeClip { label: "Latin Hands Up A", dict: "ambient@scenarios@stand@dance@latin@sexy@handsinair@high@female_a@average@idles@idle_lo", clip: "idle_a", looping: false, duration_ms: 1967 },
++    NativeClip { label: "Latin Hands Up B", dict: "ambient@scenarios@stand@dance@latin@sexy@handsinair@high@female_a@average@idles@idle_lo", clip: "idle_b", looping: false, duration_ms: 2700 },
++    NativeClip { label: "Latin Hands Up C", dict: "ambient@scenarios@stand@dance@latin@sexy@handsinair@high@female_a@average@idles@idle_lo", clip: "idle_c", looping: false, duration_ms: 3167 },
++    NativeClip { label: "Latin Hands Up D", dict: "ambient@scenarios@stand@dance@latin@sexy@handsinair@high@female_a@average@idles@idle_med", clip: "idle_d", looping: false, duration_ms: 5167 },
++    NativeClip { label: "Latin Hands Up E", dict: "ambient@scenarios@stand@dance@latin@sexy@handsinair@high@female_a@average@idles@idle_med", clip: "idle_e", looping: false, duration_ms: 5333 },
++    NativeClip { label: "Latin Hands Up F", dict: "ambient@scenarios@stand@dance@latin@sexy@handsinair@high@female_a@average@idles@idle_med", clip: "idle_f", looping: false, duration_ms: 8600 },
++    NativeClip { label: "Latin high A", dict: "ambient@scenarios@stand@dance@latin@sexy@high@female_a@average@idles@idle_lo", clip: "idle_a", looping: false, duration_ms: 3800 },
++    NativeClip { label: "Latin high B", dict: "ambient@scenarios@stand@dance@latin@sexy@high@female_a@average@idles@idle_lo", clip: "idle_b", looping: false, duration_ms: 3400 },
++    NativeClip { label: "Latin high C", dict: "ambient@scenarios@stand@dance@latin@sexy@high@female_a@average@idles@idle_lo", clip: "idle_c", looping: false, duration_ms: 6033 },
++    NativeClip { label: "Latin high D", dict: "ambient@scenarios@stand@dance@latin@sexy@high@female_a@average@idles@idle_med", clip: "idle_d", looping: false, duration_ms: 6733 },
++    NativeClip { label: "Latin high E", dict: "ambient@scenarios@stand@dance@latin@sexy@high@female_a@average@idles@idle_med", clip: "idle_e", looping: false, duration_ms: 7767 },
++    NativeClip { label: "Latin high F", dict: "ambient@scenarios@stand@dance@latin@sexy@high@female_a@average@idles@idle_med", clip: "idle_f", looping: false, duration_ms: 10067 },
++    NativeClip { label: "Latin low A", dict: "ambient@scenarios@stand@dance@latin@sexy@low@female_a@average@idles@idle_lo", clip: "idle_a", looping: false, duration_ms: 5000 },
++    NativeClip { label: "Latin low B", dict: "ambient@scenarios@stand@dance@latin@sexy@low@female_a@average@idles@idle_lo", clip: "idle_b", looping: false, duration_ms: 5267 },
++    NativeClip { label: "Latin low C", dict: "ambient@scenarios@stand@dance@latin@sexy@low@female_a@average@idles@idle_lo", clip: "idle_c", looping: false, duration_ms: 13900 },
++    NativeClip { label: "Latin low D", dict: "ambient@scenarios@stand@dance@latin@sexy@low@female_a@average@idles@idle_med", clip: "idle_d", looping: false, duration_ms: 13300 },
++    NativeClip { label: "Latin low E", dict: "ambient@scenarios@stand@dance@latin@sexy@low@female_a@average@idles@idle_med", clip: "idle_e", looping: false, duration_ms: 8867 },
++    NativeClip { label: "Latin low F", dict: "ambient@scenarios@stand@dance@latin@sexy@low@female_a@average@idles@idle_med", clip: "idle_f", looping: false, duration_ms: 8967 },
 +];
 +
 +const DANCE_4: &[NativeClip] = &[
-+    NativeClip { label: "Front Squat Twerk", dict: "ambient@scenarios@prop@stripperpole@front@dance@twerk@dancer@female_a@average@base", clip: "base", looping: true },
-+    NativeClip { label: "Stage Lean Twerk", dict: "ambient@scenarios@lean@stage@dance@twerk@female_a@average@base", clip: "base", looping: true },
-+    NativeClip { label: "On-Back Floor Twerk", dict: "ambient@scenarios@prop@stripperpole@onback@dance@twerk@dancer@female_a@average@base", clip: "base", looping: true },
-+    NativeClip { label: "Railing Lean Twerk", dict: "ambient@scenarios@lean@railing@dance@twerk@female_a@average@base", clip: "base", looping: true },
-+    NativeClip { label: "Booth Lean Twerk", dict: "ambient@scenarios@lean@booth@dance@twerk@female_a@average@base", clip: "base", looping: true },
++    NativeClip { label: "Front Squat Twerk", dict: "ambient@scenarios@prop@stripperpole@front@dance@twerk@dancer@female_a@average@base", clip: "base", looping: true, duration_ms: 0 },
++    NativeClip { label: "Stage Lean Twerk", dict: "ambient@scenarios@lean@stage@dance@twerk@female_a@average@base", clip: "base", looping: true, duration_ms: 0 },
++    NativeClip { label: "On-Back Floor Twerk", dict: "ambient@scenarios@prop@stripperpole@onback@dance@twerk@dancer@female_a@average@base", clip: "base", looping: true, duration_ms: 0 },
++    NativeClip { label: "Railing Lean Twerk", dict: "ambient@scenarios@lean@railing@dance@twerk@female_a@average@base", clip: "base", looping: true, duration_ms: 0 },
++    NativeClip { label: "Booth Lean Twerk", dict: "ambient@scenarios@lean@booth@dance@twerk@female_a@average@base", clip: "base", looping: true, duration_ms: 0 },
++    NativeClip { label: "JOH Floor A high 01", dict: "scripted@businesses@strip_club@joh@floor_dancers@floor", clip: "a_high_flourish_01_ped_00", looping: false, duration_ms: 4567 },
++    NativeClip { label: "JOH Floor A high 02", dict: "scripted@businesses@strip_club@joh@floor_dancers@floor", clip: "a_high_flourish_02_ped_00", looping: false, duration_ms: 7433 },
++    NativeClip { label: "JOH Floor A high 03", dict: "scripted@businesses@strip_club@joh@floor_dancers@floor", clip: "a_high_flourish_03_ped_00", looping: false, duration_ms: 15067 },
++    NativeClip { label: "JOH Floor A high base", dict: "scripted@businesses@strip_club@joh@floor_dancers@floor", clip: "a_high_base_ped_00", looping: true, duration_ms: 0 },
++    NativeClip { label: "JOH Floor A low 01", dict: "scripted@businesses@strip_club@joh@floor_dancers@floor", clip: "a_low_flourish_01_ped_00", looping: false, duration_ms: 6133 },
++    NativeClip { label: "JOH Floor A low 02", dict: "scripted@businesses@strip_club@joh@floor_dancers@floor", clip: "a_low_flourish_02_ped_00", looping: false, duration_ms: 10500 },
++    NativeClip { label: "JOH Floor A low 03", dict: "scripted@businesses@strip_club@joh@floor_dancers@floor", clip: "a_low_flourish_03_ped_00", looping: false, duration_ms: 8067 },
++    NativeClip { label: "JOH Floor A low base", dict: "scripted@businesses@strip_club@joh@floor_dancers@floor", clip: "a_low_base_ped_00", looping: true, duration_ms: 0 },
++    NativeClip { label: "JOH Floor B high 01", dict: "scripted@businesses@strip_club@joh@floor_dancers@floor", clip: "b_high_flourish_01_ped_00", looping: false, duration_ms: 13133 },
++    NativeClip { label: "JOH Floor B high 02", dict: "scripted@businesses@strip_club@joh@floor_dancers@floor", clip: "b_high_flourish_02_ped_00", looping: false, duration_ms: 13733 },
++    NativeClip { label: "JOH Floor B high base", dict: "scripted@businesses@strip_club@joh@floor_dancers@floor", clip: "b_high_base_ped_00", looping: true, duration_ms: 0 },
++    NativeClip { label: "JOH Floor B low 01", dict: "scripted@businesses@strip_club@joh@floor_dancers@floor", clip: "b_low_flourish_01_ped_00", looping: false, duration_ms: 5100 },
++    NativeClip { label: "JOH Floor B low 02", dict: "scripted@businesses@strip_club@joh@floor_dancers@floor", clip: "b_low_flourish_02_ped_00", looping: false, duration_ms: 4633 },
++    NativeClip { label: "JOH Floor B low base", dict: "scripted@businesses@strip_club@joh@floor_dancers@floor", clip: "b_low_base_ped_00", looping: true, duration_ms: 0 },
++    NativeClip { label: "JOH Floor C low 01", dict: "scripted@businesses@strip_club@joh@floor_dancers@floor", clip: "c_low_flourish_01_ped_00", looping: false, duration_ms: 8733 },
++    NativeClip { label: "JOH Floor C low 02", dict: "scripted@businesses@strip_club@joh@floor_dancers@floor", clip: "c_low_flourish_02_ped_00", looping: false, duration_ms: 14400 },
++    NativeClip { label: "JOH Floor C low 03", dict: "scripted@businesses@strip_club@joh@floor_dancers@floor", clip: "c_low_flourish_03_ped_00", looping: false, duration_ms: 10633 },
++    NativeClip { label: "JOH Floor C low base", dict: "scripted@businesses@strip_club@joh@floor_dancers@floor", clip: "c_low_base_ped_00", looping: true, duration_ms: 0 },
 +];
 +
 +const DANCE_5: &[NativeClip] = &[
-+    NativeClip { label: "Sexy Sway Lean", dict: "ambient@scenarios@lean@railing@front@dance@sexy@female_a@average@base", clip: "base", looping: true },
-+    NativeClip { label: "Cage Dance Sway A", dict: "scripted@businesses@strip_club@delights@cage_dancers@dancer_a", clip: "pose_a_idle_v1_ped_00", looping: true },
-+    NativeClip { label: "Cage Dance Sway B", dict: "scripted@businesses@strip_club@delights@cage_dancers@dancer_a", clip: "pose_b_idle_v1_ped_00", looping: true },
-+    NativeClip { label: "Club Twerk Groove", dict: "scripted@non_interactive_events@ped_twerk@showoff_twerk_group", clip: "loop_1m_2f_ped_01", looping: true },
++    NativeClip { label: "Sexy Sway Lean", dict: "ambient@scenarios@lean@railing@front@dance@sexy@female_a@average@base", clip: "base", looping: true, duration_ms: 0 },
++    NativeClip { label: "Cage Dance Sway A", dict: "scripted@businesses@strip_club@delights@cage_dancers@dancer_a", clip: "pose_a_idle_v1_ped_00", looping: true, duration_ms: 0 },
++    NativeClip { label: "Cage Dance Sway B", dict: "scripted@businesses@strip_club@delights@cage_dancers@dancer_a", clip: "pose_b_idle_v1_ped_00", looping: true, duration_ms: 0 },
++    NativeClip { label: "Club Twerk Groove", dict: "scripted@non_interactive_events@ped_twerk@showoff_twerk_group", clip: "loop_1m_2f_ped_01", looping: true, duration_ms: 0 },
++    NativeClip { label: "Techno (High)", dict: "ambient@scenarios@stand@dance@techno@sexy@high@female_a@average@base", clip: "base", looping: true, duration_ms: 0 },
++    NativeClip { label: "Techno (Med)", dict: "ambient@scenarios@stand@dance@techno@sexy@med@female_a@average@base", clip: "base", looping: true, duration_ms: 0 },
++    NativeClip { label: "Techno (Low)", dict: "ambient@scenarios@stand@dance@techno@sexy@low@female_a@average@base", clip: "base", looping: true, duration_ms: 0 },
++    NativeClip { label: "Techno (Max)", dict: "ambient@scenarios@stand@dance@techno@sexy@max@female_a@average@base", clip: "base", looping: true, duration_ms: 0 },
++    NativeClip { label: "Rock (High)", dict: "ambient@scenarios@stand@dance@rock@sexy@high@female_a@average@base", clip: "base", looping: true, duration_ms: 0 },
++    NativeClip { label: "Rock (Med)", dict: "ambient@scenarios@stand@dance@rock@sexy@med@female_a@average@base", clip: "base", looping: true, duration_ms: 0 },
++    NativeClip { label: "Rock (Low)", dict: "ambient@scenarios@stand@dance@rock@sexy@low@female_a@average@base", clip: "base", looping: true, duration_ms: 0 },
++    NativeClip { label: "Rock (Max)", dict: "ambient@scenarios@stand@dance@rock@sexy@max@female_a@average@base", clip: "base", looping: true, duration_ms: 0 },
++    NativeClip { label: "Club Groove A", dict: "ambient@scenarios@stand@dance@sexy@waiting@dancer@female_a@average@base", clip: "base", looping: true, duration_ms: 0 },
++    NativeClip { label: "Club Groove B", dict: "ambient@scenarios@stand@dance@sexy@waiting@dancer@female_b@average@base", clip: "base", looping: true, duration_ms: 0 },
++    NativeClip { label: "Club Groove C", dict: "ambient@scenarios@stand@dance@sexy@waiting@dancer@female_c@average@base", clip: "base", looping: true, duration_ms: 0 },
++    NativeClip { label: "Club Groove A A", dict: "ambient@scenarios@stand@dance@sexy@waiting@dancer@female_a@average@idles@idle_lo", clip: "idle_a", looping: false, duration_ms: 4667 },
++    NativeClip { label: "Club Groove A B", dict: "ambient@scenarios@stand@dance@sexy@waiting@dancer@female_a@average@idles@idle_lo", clip: "idle_b", looping: false, duration_ms: 5800 },
++    NativeClip { label: "Club Groove A C", dict: "ambient@scenarios@stand@dance@sexy@waiting@dancer@female_a@average@idles@idle_lo", clip: "idle_c", looping: false, duration_ms: 8633 },
++    NativeClip { label: "Club Groove A D", dict: "ambient@scenarios@stand@dance@sexy@waiting@dancer@female_a@average@idles@idle_med", clip: "idle_d", looping: false, duration_ms: 5767 },
++    NativeClip { label: "Club Groove A E", dict: "ambient@scenarios@stand@dance@sexy@waiting@dancer@female_a@average@idles@idle_med", clip: "idle_e", looping: false, duration_ms: 14167 },
++    NativeClip { label: "Club Groove A F", dict: "ambient@scenarios@stand@dance@sexy@waiting@dancer@female_a@average@idles@idle_med", clip: "idle_f", looping: false, duration_ms: 3967 },
++    NativeClip { label: "Club Groove B A", dict: "ambient@scenarios@stand@dance@sexy@waiting@dancer@female_b@average@idles@idle_lo", clip: "idle_a", looping: false, duration_ms: 15133 },
++    NativeClip { label: "Club Groove B B", dict: "ambient@scenarios@stand@dance@sexy@waiting@dancer@female_b@average@idles@idle_lo", clip: "idle_b", looping: false, duration_ms: 17367 },
++    NativeClip { label: "Club Groove B C", dict: "ambient@scenarios@stand@dance@sexy@waiting@dancer@female_b@average@idles@idle_lo", clip: "idle_c", looping: false, duration_ms: 12467 },
++    NativeClip { label: "Club Groove B D", dict: "ambient@scenarios@stand@dance@sexy@waiting@dancer@female_b@average@idles@idle_med", clip: "idle_d", looping: false, duration_ms: 22967 },
++    NativeClip { label: "Club Groove B E", dict: "ambient@scenarios@stand@dance@sexy@waiting@dancer@female_b@average@idles@idle_med", clip: "idle_e", looping: false, duration_ms: 8500 },
++    NativeClip { label: "Club Groove B F", dict: "ambient@scenarios@stand@dance@sexy@waiting@dancer@female_b@average@idles@idle_med", clip: "idle_f", looping: false, duration_ms: 16500 },
++    NativeClip { label: "Club Groove C A", dict: "ambient@scenarios@stand@dance@sexy@waiting@dancer@female_c@average@idles@idle_lo", clip: "idle_a", looping: false, duration_ms: 11433 },
++    NativeClip { label: "Club Groove C B", dict: "ambient@scenarios@stand@dance@sexy@waiting@dancer@female_c@average@idles@idle_lo", clip: "idle_b", looping: false, duration_ms: 12867 },
++    NativeClip { label: "Club Groove C C", dict: "ambient@scenarios@stand@dance@sexy@waiting@dancer@female_c@average@idles@idle_lo", clip: "idle_c", looping: false, duration_ms: 10633 },
++    NativeClip { label: "Club Groove C D", dict: "ambient@scenarios@stand@dance@sexy@waiting@dancer@female_c@average@idles@idle_med", clip: "idle_d", looping: false, duration_ms: 11667 },
++    NativeClip { label: "Club Groove C E", dict: "ambient@scenarios@stand@dance@sexy@waiting@dancer@female_c@average@idles@idle_med", clip: "idle_e", looping: false, duration_ms: 11500 },
++    NativeClip { label: "Club Groove C F", dict: "ambient@scenarios@stand@dance@sexy@waiting@dancer@female_c@average@idles@idle_med", clip: "idle_f", looping: false, duration_ms: 10067 },
++    NativeClip { label: "Rock high A", dict: "ambient@scenarios@stand@dance@rock@sexy@high@female_a@average@idles@idle_lo", clip: "idle_a", looping: false, duration_ms: 5567 },
++    NativeClip { label: "Rock high B", dict: "ambient@scenarios@stand@dance@rock@sexy@high@female_a@average@idles@idle_lo", clip: "idle_b", looping: false, duration_ms: 7233 },
++    NativeClip { label: "Rock high C", dict: "ambient@scenarios@stand@dance@rock@sexy@high@female_a@average@idles@idle_lo", clip: "idle_c", looping: false, duration_ms: 4800 },
++    NativeClip { label: "Rock high D", dict: "ambient@scenarios@stand@dance@rock@sexy@high@female_a@average@idles@idle_med", clip: "idle_d", looping: false, duration_ms: 7500 },
++    NativeClip { label: "Rock high E", dict: "ambient@scenarios@stand@dance@rock@sexy@high@female_a@average@idles@idle_med", clip: "idle_e", looping: false, duration_ms: 5067 },
++    NativeClip { label: "Rock high F", dict: "ambient@scenarios@stand@dance@rock@sexy@high@female_a@average@idles@idle_med", clip: "idle_f", looping: false, duration_ms: 6433 },
++    NativeClip { label: "Rock low A", dict: "ambient@scenarios@stand@dance@rock@sexy@low@female_a@average@idles@idle_lo", clip: "idle_a", looping: false, duration_ms: 10367 },
++    NativeClip { label: "Rock low B", dict: "ambient@scenarios@stand@dance@rock@sexy@low@female_a@average@idles@idle_lo", clip: "idle_b", looping: false, duration_ms: 10467 },
++    NativeClip { label: "Rock low C", dict: "ambient@scenarios@stand@dance@rock@sexy@low@female_a@average@idles@idle_lo", clip: "idle_c", looping: false, duration_ms: 9167 },
++    NativeClip { label: "Rock low D", dict: "ambient@scenarios@stand@dance@rock@sexy@low@female_a@average@idles@idle_med", clip: "idle_d", looping: false, duration_ms: 7167 },
++    NativeClip { label: "Rock low E", dict: "ambient@scenarios@stand@dance@rock@sexy@low@female_a@average@idles@idle_med", clip: "idle_e", looping: false, duration_ms: 6000 },
++    NativeClip { label: "Rock low F", dict: "ambient@scenarios@stand@dance@rock@sexy@low@female_a@average@idles@idle_med", clip: "idle_f", looping: false, duration_ms: 5833 },
++    NativeClip { label: "Rock max A", dict: "ambient@scenarios@stand@dance@rock@sexy@max@female_a@average@idles@idle_lo", clip: "idle_a", looping: false, duration_ms: 7700 },
++    NativeClip { label: "Rock max B", dict: "ambient@scenarios@stand@dance@rock@sexy@max@female_a@average@idles@idle_lo", clip: "idle_b", looping: false, duration_ms: 11233 },
++    NativeClip { label: "Rock max C", dict: "ambient@scenarios@stand@dance@rock@sexy@max@female_a@average@idles@idle_lo", clip: "idle_c", looping: false, duration_ms: 9200 },
++    NativeClip { label: "Rock max D", dict: "ambient@scenarios@stand@dance@rock@sexy@max@female_a@average@idles@idle_med", clip: "idle_d", looping: false, duration_ms: 6900 },
++    NativeClip { label: "Rock max E", dict: "ambient@scenarios@stand@dance@rock@sexy@max@female_a@average@idles@idle_med", clip: "idle_e", looping: false, duration_ms: 8000 },
++    NativeClip { label: "Rock max F", dict: "ambient@scenarios@stand@dance@rock@sexy@max@female_a@average@idles@idle_med", clip: "idle_f", looping: false, duration_ms: 6367 },
++    NativeClip { label: "Rock med A", dict: "ambient@scenarios@stand@dance@rock@sexy@med@female_a@average@idles@idle_lo", clip: "idle_a", looping: false, duration_ms: 4067 },
++    NativeClip { label: "Rock med B", dict: "ambient@scenarios@stand@dance@rock@sexy@med@female_a@average@idles@idle_lo", clip: "idle_b", looping: false, duration_ms: 8067 },
++    NativeClip { label: "Rock med C", dict: "ambient@scenarios@stand@dance@rock@sexy@med@female_a@average@idles@idle_lo", clip: "idle_c", looping: false, duration_ms: 8133 },
++    NativeClip { label: "Rock med D", dict: "ambient@scenarios@stand@dance@rock@sexy@med@female_a@average@idles@idle_med", clip: "idle_d", looping: false, duration_ms: 9833 },
++    NativeClip { label: "Rock med E", dict: "ambient@scenarios@stand@dance@rock@sexy@med@female_a@average@idles@idle_med", clip: "idle_e", looping: false, duration_ms: 8000 },
++    NativeClip { label: "Rock med F", dict: "ambient@scenarios@stand@dance@rock@sexy@med@female_a@average@idles@idle_med", clip: "idle_f", looping: false, duration_ms: 10233 },
++    NativeClip { label: "Techno high A", dict: "ambient@scenarios@stand@dance@techno@sexy@high@female_a@average@idles@idle_lo", clip: "idle_a", looping: false, duration_ms: 10400 },
++    NativeClip { label: "Techno high B", dict: "ambient@scenarios@stand@dance@techno@sexy@high@female_a@average@idles@idle_lo", clip: "idle_b", looping: false, duration_ms: 13767 },
++    NativeClip { label: "Techno high C", dict: "ambient@scenarios@stand@dance@techno@sexy@high@female_a@average@idles@idle_lo", clip: "idle_c", looping: false, duration_ms: 8933 },
++    NativeClip { label: "Techno high D", dict: "ambient@scenarios@stand@dance@techno@sexy@high@female_a@average@idles@idle_med", clip: "idle_d", looping: false, duration_ms: 12000 },
++    NativeClip { label: "Techno high E", dict: "ambient@scenarios@stand@dance@techno@sexy@high@female_a@average@idles@idle_med", clip: "idle_e", looping: false, duration_ms: 14700 },
++    NativeClip { label: "Techno high F", dict: "ambient@scenarios@stand@dance@techno@sexy@high@female_a@average@idles@idle_med", clip: "idle_f", looping: false, duration_ms: 17300 },
++    NativeClip { label: "Techno low A", dict: "ambient@scenarios@stand@dance@techno@sexy@low@female_a@average@idles@idle_lo", clip: "idle_a", looping: false, duration_ms: 7000 },
++    NativeClip { label: "Techno low B", dict: "ambient@scenarios@stand@dance@techno@sexy@low@female_a@average@idles@idle_lo", clip: "idle_b", looping: false, duration_ms: 7933 },
++    NativeClip { label: "Techno low C", dict: "ambient@scenarios@stand@dance@techno@sexy@low@female_a@average@idles@idle_lo", clip: "idle_c", looping: false, duration_ms: 7567 },
++    NativeClip { label: "Techno low D", dict: "ambient@scenarios@stand@dance@techno@sexy@low@female_a@average@idles@idle_med", clip: "idle_d", looping: false, duration_ms: 10833 },
++    NativeClip { label: "Techno low E", dict: "ambient@scenarios@stand@dance@techno@sexy@low@female_a@average@idles@idle_med", clip: "idle_e", looping: false, duration_ms: 9867 },
++    NativeClip { label: "Techno low F", dict: "ambient@scenarios@stand@dance@techno@sexy@low@female_a@average@idles@idle_med", clip: "idle_f", looping: false, duration_ms: 11833 },
++    NativeClip { label: "Techno max A", dict: "ambient@scenarios@stand@dance@techno@sexy@max@female_a@average@idles@idle_lo", clip: "idle_a", looping: false, duration_ms: 5800 },
++    NativeClip { label: "Techno max B", dict: "ambient@scenarios@stand@dance@techno@sexy@max@female_a@average@idles@idle_lo", clip: "idle_b", looping: false, duration_ms: 4933 },
++    NativeClip { label: "Techno max C", dict: "ambient@scenarios@stand@dance@techno@sexy@max@female_a@average@idles@idle_lo", clip: "idle_c", looping: false, duration_ms: 6233 },
++    NativeClip { label: "Techno max D", dict: "ambient@scenarios@stand@dance@techno@sexy@max@female_a@average@idles@idle_med", clip: "idle_d", looping: false, duration_ms: 4333 },
++    NativeClip { label: "Techno max E", dict: "ambient@scenarios@stand@dance@techno@sexy@max@female_a@average@idles@idle_med", clip: "idle_e", looping: false, duration_ms: 10433 },
++    NativeClip { label: "Techno max F", dict: "ambient@scenarios@stand@dance@techno@sexy@max@female_a@average@idles@idle_med", clip: "idle_f", looping: false, duration_ms: 11667 },
++    NativeClip { label: "Techno med A", dict: "ambient@scenarios@stand@dance@techno@sexy@med@female_a@average@idles@idle_lo", clip: "idle_a", looping: false, duration_ms: 4800 },
++    NativeClip { label: "Techno med B", dict: "ambient@scenarios@stand@dance@techno@sexy@med@female_a@average@idles@idle_lo", clip: "idle_b", looping: false, duration_ms: 5133 },
++    NativeClip { label: "Techno med C", dict: "ambient@scenarios@stand@dance@techno@sexy@med@female_a@average@idles@idle_lo", clip: "idle_c", looping: false, duration_ms: 4967 },
++    NativeClip { label: "Techno med D", dict: "ambient@scenarios@stand@dance@techno@sexy@med@female_a@average@idles@idle_med", clip: "idle_d", looping: false, duration_ms: 6633 },
++    NativeClip { label: "Techno med E", dict: "ambient@scenarios@stand@dance@techno@sexy@med@female_a@average@idles@idle_med", clip: "idle_e", looping: false, duration_ms: 6400 },
++    NativeClip { label: "Techno med F", dict: "ambient@scenarios@stand@dance@techno@sexy@med@female_a@average@idles@idle_med", clip: "idle_f", looping: false, duration_ms: 8200 },
 +];
 +
 +
@@ -770,7 +927,7 @@
 -
 +const fn pair_clip(i:usize)->NativeClip {
 +    let m=&LAP_DANCE_MOVES[i];
-+    NativeClip{label:m.label,dict:m.dict,clip:m.clip_female,looping:m.duration_ms==0}
++    NativeClip{label:m.label,dict:m.dict,clip:m.clip_female,looping:m.duration_ms==0,duration_ms:m.duration_ms}
 +}
 +const fn paired_wheel() -> [NativeClip; LAP_DANCE_MOVES.len()] {
 +    let mut clips = [pair_clip(0); LAP_DANCE_MOVES.len()];
@@ -793,14 +950,14 @@
 +    WheelSlotDef { category: "Ground Twerk", icon: IconKind::Floor, kind: SlotKind::Native(DANCE_1) },
 +    WheelSlotDef { category: "Hip-Hop", icon: IconKind::Dance, kind: SlotKind::Native(DANCE_2) },
 +    WheelSlotDef { category: "Latin", icon: IconKind::Dance, kind: SlotKind::Native(DANCE_3) },
-+    WheelSlotDef { category: "Stage Twerk (Experimental)", icon: IconKind::Twerk, kind: SlotKind::Native(DANCE_4) },
++    WheelSlotDef { category: "Stage / JOH Floor", icon: IconKind::Twerk, kind: SlotKind::Native(DANCE_4) },
 +    WheelSlotDef { category: "Club Mix", icon: IconKind::Dance, kind: SlotKind::Native(DANCE_5) },
 +    WheelSlotDef { category: "Jason VIP", icon: IconKind::Twerk, kind: SlotKind::Native(DANCE_6) },
 +    WheelSlotDef { category: "Stop Dance", icon: IconKind::Stop, kind: SlotKind::StopEmote },
  ];
  
  pub fn variant_count(slot: usize) -> usize {
-@@ -833,38 +667,37 @@
+@@ -833,38 +817,38 @@
  #[cfg(test)]
  mod tests {
      use super::*;
@@ -825,7 +982,8 @@
 +                    assert!(clips_seen.insert((c.dict, c.clip)));
 +                    assert_ne!(c.dict_hash(), 0);
 +                    assert_ne!(c.clip_hash(), 0);
-+                    assert_eq!(c.looping, i != 6 || LAP_DANCE_MOVES[j].duration_ms == 0);
++                    assert_eq!(c.looping, c.duration_ms == 0);
++                    if i == 6 { assert_eq!(c.duration_ms,LAP_DANCE_MOVES[j].duration_ms); }
 +                    assert_eq!(variant_label(i, j), c.label);
 +                    total += 1;
                  }
@@ -834,7 +992,7 @@
 -        assert!(total_clips >= 70, "expected >= 70 native clips, got {total_clips}");
 -    }
 -
-+        assert_eq!(total, 20 + LAP_DANCE_MOVES.len());
++        assert_eq!(total, 169 + LAP_DANCE_MOVES.len());
 +        assert!(matches!(WHEEL_SLOTS[7].kind, SlotKind::StopEmote));
 +    }
      #[test]
@@ -926,7 +1084,7 @@
      let _ = fs::create_dir_all(&dir);
 --- a/mods/lucia-emotes/src/lib.rs
 +++ b/mods/lucia-emotes/src/lib.rs
-@@ -1,12 +1,261 @@
+@@ -1,12 +1,282 @@
 -//! Lucia Native Emote, Twerk & Seductive Pose Wheel (`mods\lucia_emotes.dll`).
 -//!
 -//! Universal VODKA + LARP plugin DLL exporting `bbc_mod_init(base, tls_index)`.
@@ -936,7 +1094,7 @@
 -//! live breast/butt physics + VI CBBE scale preservation), native `FaceEngine` expressions,
 -//! native `CUiPrompt` bottom-right controls, and Pause Menu > Mod Settings > `Lucia Emotes`.
 -
-+//! Briana Dance 0.2.4. Native solo and paired chair routines.
++//! Briana Dance 0.2.6. Native solo and paired chair routines.
 +mod pair {
 +use crate::math::{Vec3, joaat32};
 +use crate::rva::*;
@@ -988,7 +1146,7 @@
 +}
 +fn plus(a:Vec3,b:Vec3)->Vec3{Vec3::new(a.x+b.x,a.y+b.y,a.z+b.z)}
 +#[derive(Clone,Copy)]
-+struct Scene { origin:Vec3, male:Vec3,female:Vec3,yaw:f32,male_yaw:f32,female_yaw:f32 }
++struct Scene { male:Vec3,female:Vec3,yaw:f32,male_yaw:f32,female_yaw:f32 }
 +fn native_scene(seat:usize,floor:f32,surface:f32,mover_m:Vec3,mover_f:Vec3,adjust:f32,male_local_yaw:f32,female_local_yaw:f32)->Option<Scene>{
 +    let (p,male_yaw)=SEATS[seat];
 +    if !male_local_yaw.is_finite()||!female_local_yaw.is_finite(){return None}
@@ -998,17 +1156,17 @@
 +    if !finite(mover_m)||!finite(mover_f)||!floor.is_finite()||!surface.is_finite()||!adjust.is_finite() {return None}
 +    if mover_m.x.hypot(mover_m.y)>3.0||mover_f.x.hypot(mover_f.y)>3.0||mover_m.z.abs()>2.0||mover_f.z.abs()>2.0{return None}
 +    let rm=world_offset(mover_m,yaw);let rf=world_offset(mover_f,yaw);
-+    // VISF uses a floor origin for clips with positive authored elevation.
-+    // For center-relative clips retain its standing-center convention.
-+    let z=if mover_m.z>=0.45 {floor} else {floor+0.965};
-+    let cushion=((surface-floor)-0.46).clamp(-0.12,0.18);
-+    let origin=Vec3::new(p.x-rm.x,p.y-rm.y,z+cushion+adjust.clamp(-0.6,0.6));
-+    let male=plus(origin,rm);let female=plus(origin,rf);
-+    if !finite(origin)||!finite(male)||!finite(female)
++    // Initial mover is used only for the relative horizontal placement, rotation
++    // and height difference. Absolute authored Z must not elevate the sitter.
++    // Start the sitter at the measured cushion target and use ordinary task
++    // playback (no native scene origin / extraction and no kinematic override).
++    let male=Vec3::new(p.x,p.y,surface+adjust.clamp(-0.6,0.6));
++    let female=plus(male,Vec3::new(rf.x-rm.x,rf.y-rm.y,rf.z-rm.z));
++    if !finite(male)||!finite(female)
 +        || (female.x-male.x).hypot(female.y-male.y)>2.0
-+        || male.z<floor-0.15||male.z>floor+1.55
++        || male.z<floor-0.15||male.z>floor+1.15
 +        || female.z<floor-0.15||female.z>floor+1.85{return None}
-+    Some(Scene{origin,male,female,yaw,male_yaw,female_yaw})
++    Some(Scene{male,female,yaw,male_yaw,female_yaw})
 +}
 +fn key(p:usize)->Option<u64>{
 +    if !is_ped_live(p){return None}
@@ -1028,7 +1186,7 @@
 +    fn ready(&self)->bool { self.same() && !is_ped_dead_or_dying(self.p) && ped_current_vehicle(self.p).is_none() }
 +    fn at(&self,pos:Vec3,r:f32)->bool {self.ready() && entity_world_pos(self.p).is_some_and(|p|near(p,pos,r))}
 +}
-+pub struct Pair { f:Actor, m:Actor, seat:usize, i:usize, male_dz:f32, joh_height:f32, scene:Option<Scene>, moved:bool }
++pub struct Pair { f:Actor, m:Actor, seat:usize, i:usize, male_dz:f32, joh_height:f32, scene:Option<Scene>, moved:bool, sampled:bool }
 +impl Pair {
 +    pub fn find(p:usize,i:usize)->Result<Self,&'static str>{
 +        if !check_bytes_or_hooked(base()+RVA_SET_ENTITY_COORDS,ENTRY_SET_ENTITY_COORDS){return Err("position API unavailable")}
@@ -1048,7 +1206,7 @@
 +        let seat=(0..2).filter(|&j|!occupied[j] && near(f.origin,SEATS[j].0,4.0) && near(m.origin,SEATS[j].0,7.0))
 +            .min_by(|&a,&b|{let dist=|k:usize| (SEATS[k].0.x-f.origin.x).hypot(SEATS[k].0.y-f.origin.y);dist(a).total_cmp(&dist(b))})
 +            .ok_or("stand near an empty upstairs Jack of Hearts VIP seat")?;
-+        Ok(Self{f,m,seat,i,male_dz:crate::config::seat_height(),joh_height:crate::config::joh_height(),scene:None,moved:false})
++        Ok(Self{f,m,seat,i,male_dz:crate::config::seat_height(),joh_height:crate::config::joh_height(),scene:None,moved:false,sampled:false})
 +    }
 +    pub fn valid(&self)->bool {
 +        if self.moved {
@@ -1056,7 +1214,10 @@
 +                let in_bounds=|actor:Actor,anchor:Vec3| actor.ready() && entity_world_pos(actor.p).is_some_and(|p|
 +                    (p.z-anchor.z).abs()<=0.85 && (p.x-anchor.x).hypot(p.y-anchor.y)<=2.0);
 +                in_bounds(self.f,scene.female)&&in_bounds(self.m,scene.male)
-+            } else { self.f.at(aligned(self.i,self.seat).0,1.6) && self.m.at(male_anchor(self.seat,self.male_dz),1.6) }
++                    && entity_world_pos(self.m.p).is_some_and(|p|(p.z-scene.male.z).abs()<=0.65)
++            } else { let target=male_anchor(self.seat,self.male_dz);
++                self.f.at(aligned(self.i,self.seat).0,1.6) && self.m.at(target,1.6)
++                    && entity_world_pos(self.m.p).is_some_and(|p|(p.z-target.z).abs()<=0.65) }
 +        }
 +        else {self.f.at(self.f.origin,1.5) && self.m.at(self.m.origin,1.5)}
 +    }
@@ -1069,6 +1230,9 @@
 +        let mut busy=false;
 +        for_each_live_ped(self.f.p,|ped,pos,_|{if ped!=self.m.p && near(pos,p,1.35){busy=true}});
 +        if busy {sdk::log("Jason: seat occupied");return false}
++        if !check_bytes_or_hooked(base()+RVA_CLEAR_PED_TASKS_IMM_REAL,ENTRY_CLEAR_PED_TASKS_IMM_REAL) {
++            sdk::log("Jason: task reset API unavailable");return false
++        }
 +        if mv.source_joh {
 +            if !check_bytes_or_hooked(base()+RVA_CLIP_GET_INITIAL_TRANSFORM,ENTRY_CLIP_GET_INITIAL_TRANSFORM){
 +                sdk::log("Jason: native mover API unavailable; no actors moved");return false
@@ -1082,23 +1246,26 @@
 +            let mut occupied=false;
 +            for_each_live_ped(self.f.p,|ped,pos,_|{if ped!=self.m.p&&(near(pos,scene.male,0.9)||near(pos,scene.female,0.9)){occupied=true}});
 +            if occupied{return false}
-+            // Both clips receive exactly the same world scene origin. The engine
-+            // applies their respective initial offsets and native mover once.
-+            let flags=flags|ANIM_FLAG_EXTRACT_INITIAL_OFFSET|ANIM_FLAG_OVERRIDE_PHYSICS|ANIM_FLAG_USE_KINEMATIC_PHYSICS|ANIM_FLAG_NOT_INTERRUPTABLE;
 +            if unsafe{entity_to_ref16_locked(self.m.p)}.is_none()||unsafe{entity_to_ref16_locked(self.f.p)}.is_none(){return false}
++            // Flush prior locomotion/seating before setting coordinates. VISF's
++            // paired playback uses ordinary tasks, not the pole origin path.
++            if !unsafe{clear_ped_tasks_immediately_real_locked(self.m.p,true)} ||
++               !unsafe{clear_ped_tasks_immediately_real_locked(self.f.p,true)} {return false}
 +            self.moved=true;self.scene=Some(scene);
-+            sdk::log(&format!("JOH native origin=({:.3},{:.3},{:.3}) floor={floor:.3} cushion={cushion:.3} male_start=({:.3},{:.3},{:.3}) female_start=({:.3},{:.3},{:.3})",scene.origin.x,scene.origin.y,scene.origin.z,scene.male.x,scene.male.y,scene.male.z,scene.female.x,scene.female.y,scene.female.z));
++            sdk::log(&format!("JOH seat anchor floor={floor:.3} cushion={cushion:.3} male_start=({:.3},{:.3},{:.3}) female_start=({:.3},{:.3},{:.3}) mover_z=({:.3},{:.3})",scene.male.x,scene.male.y,scene.male.z,scene.female.x,scene.female.y,scene.female.z,mm.z,mf.z));
 +            unsafe{
 +                set_entity_coords_locked(self.m.p,scene.male,scene.male_yaw);
 +                set_entity_coords_locked(self.f.p,scene.female,scene.female_yaw);
-+                if task_scripted_anim_at_origin_locked(self.m.p,dh,cm,duration,flags,0,0.28,0.35,scene.origin,scene.yaw).is_none()||
-+                   task_scripted_anim_at_origin_locked(self.f.p,dh,cf,duration,flags,0,0.28,0.35,scene.origin,scene.yaw).is_none(){
++                if task_scripted_anim_locked(self.m.p,dh,cm,duration,flags,0,0.28,0.35).is_none()||
++                   task_scripted_anim_locked(self.f.p,dh,cf,duration,flags,0,0.28,0.35).is_none(){
 +                    self.end(dh,cf);return false
 +                }
 +            }
 +        }else{
 +            unsafe {
 +                if entity_to_ref16_locked(self.m.p).is_none() || entity_to_ref16_locked(self.f.p).is_none(){return false}
++                if !clear_ped_tasks_immediately_real_locked(self.m.p,true) ||
++                   !clear_ped_tasks_immediately_real_locked(self.f.p,true) {return false}
 +                self.moved=true;
 +                set_entity_coords_locked(self.m.p,p,a);
 +                set_entity_coords_locked(self.f.p,q,b);
@@ -1110,6 +1277,15 @@
 +        }
 +        sdk::log(&format!("Jason: both roles dispatched, booth {}, move {}, scene height adjustment={:.2}, male start z={:.3}, source_joh={}, duration_ms={}",self.seat+1,self.i+1,if mv.source_joh {self.joh_height}else{self.male_dz},self.scene.map(|s|s.male.z).unwrap_or(p.z),mv.source_joh,mv.duration_ms));
 +        true
++    }
++    pub fn sample(&mut self, elapsed:u64) {
++        if self.sampled || !self.moved || elapsed<550 {return}
++        self.sampled=true;
++        if !self.m.same() || !self.f.same() {return}
++        if let (Some(m),Some(f))=(entity_world_pos(self.m.p),entity_world_pos(self.f.p)) {
++            let target=self.scene.map(|s|s.male.z).unwrap_or(male_anchor(self.seat,self.male_dz).z);
++            sdk::log(&format!("Jason seat sample: move={} target_z={target:.3} actual_z={:.3} delta={:.3} dancer_z={:.3}",self.i+1,m.z,m.z-target,f.z));
++        }
 +    }
 +    pub fn finished(&self, elapsed:u64)->bool { let duration=LAP_DANCE_MOVES[self.i].duration_ms; duration!=0 && elapsed>=u64::from(duration)+350 }
 +    pub unsafe fn end(&mut self,dh:u32,cf:u32){
@@ -1134,7 +1310,7 @@
 +        let mut seen=std::collections::HashSet::new();
 +        for m in LAP_DANCE_MOVES {
 +            assert!(m.clip_female.ends_with("ped_00"));
-+            if m.source_joh { 
++            if m.source_joh {
 +                assert_eq!(m.dict, crate::catalog::JOH_VIP_DICT);
 +                assert_eq!(m.clip_female.replace("ped_00","jason"),m.clip_male);
 +            } else {
@@ -1164,15 +1340,18 @@
 +        assert!(joh.iter().all(|m| m.source_joh));
 +        assert_eq!(joh.iter().map(|m|m.duration_ms).collect::<Vec<_>>(), vec![0,6600,15967,0,13667,10267,13800,6700,18233,12333,9300,10633,13633,11300,10000,12567,10133,8833]);
 +    }
-+    #[test] fn shared_origin_applies_relative_mover_once(){
++    #[test] fn cushion_anchor_ignores_absolute_mover_height(){
 +        let m=Vec3::new(0.1,-0.2,0.8);
 +        let f=Vec3::new(0.1,0.4,0.9);
 +        let scene=native_scene(0,5.62,6.12,m,f,0.0,0.0,0.0).unwrap();
 +        assert!((scene.male.x-SEATS[0].0.x).abs()<0.001);
 +        assert!((scene.male.y-SEATS[0].0.y).abs()<0.001);
-+        assert!((scene.male.z-6.46).abs()<0.001);
++        assert!((scene.male.z-6.12).abs()<0.001);
 +        assert!(((scene.female.x-scene.male.x).hypot(scene.female.y-scene.male.y)-0.6).abs()<0.001);
 +        assert!((scene.female.z-scene.male.z-0.1).abs()<0.001);
++        let shifted=native_scene(0,5.62,6.12,Vec3::new(0.1,-0.2,0.2),Vec3::new(0.1,0.4,0.3),0.0,0.0,0.0).unwrap();
++        assert!((shifted.male.z-scene.male.z).abs()<0.001);
++        assert!((shifted.female.z-scene.female.z).abs()<0.001);
 +        let adjusted=native_scene(0,5.62,6.12,m,f,-0.2,0.0,0.0).unwrap();
 +        assert!((adjusted.male.z-scene.male.z+0.2).abs()<0.001);
 +        assert!((adjusted.female.z-scene.female.z+0.2).abs()<0.001);
@@ -1197,7 +1376,7 @@
  mod catalog;
  mod config;
  mod detour;
-@@ -21,7 +270,6 @@
+@@ -21,7 +291,6 @@
  mod wheel;
  
  use std::cell::Cell;
@@ -1205,7 +1384,7 @@
  use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
  use std::sync::{Mutex, OnceLock};
  use std::time::Instant;
-@@ -31,23 +279,18 @@
+@@ -31,23 +300,18 @@
  use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_A, VK_D, VK_S, VK_W};
  use windows_sys::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId};
  
@@ -1231,8 +1410,11 @@
  
  thread_local! {
      static IN_TICK: Cell<bool> = const { Cell::new(false) };
-@@ -150,383 +393,220 @@
+@@ -148,385 +412,238 @@
+     clip_name: &'static str,
+     label: &'static str,
      looping: bool,
++    duration_ms: u32,
      requested_ms: u64,
      dict_requested: bool,
 -    attempts_left: usize,
@@ -1307,7 +1489,7 @@
 +unsafe fn stop_active_emote_locked(ped: Option<usize>) {
 +    let prev = ACTIVE_EMOTE.lock().ok().and_then(|mut g| g.take());
 +    if let Some(mut d) = prev {
-+        if let Some(pair)=d.pair.as_mut(){unsafe{pair.end(d.request.dict_hash,d.request.clip_hash)}} else 
++        if let Some(pair)=d.pair.as_mut(){unsafe{pair.end(d.request.dict_hash,d.request.clip_hash)}} else
 +        if d.dispatched && ped == Some(d.ped) && is_playable_female_ped(d.ped) {
 +            unsafe { stop_anim_task_locked(d.ped, d.request.dict_hash, d.request.clip_hash, 0.30) };
 +        }
@@ -1329,7 +1511,7 @@
 +        if let Ok(mut g) = ACTIVE_EMOTE.lock() {
 +            *g = Some(ActiveDance { pair, slot, ped, started_ms: now, dispatched: false, movement_armed: false,
 +                request: PendingNativeReq { dict_hash: clip.dict_hash(), clip_hash: clip.clip_hash(),
-+                    dict_name: clip.dict, clip_name: clip.clip, label: clip.label, looping: clip.looping,
++                    dict_name: clip.dict, clip_name: clip.clip, label: clip.label, looping: clip.looping, duration_ms: clip.duration_ms,
 +                    requested_ms: now, dict_requested: false, handler: 0, stream_started_ms: 0, waiting_logged: false, last_poll_ms: 0 } });
 +        }
 +        sdk::log(&format!("briana_emotes: selected '{}' ({} / {})", clip.label, clip.dict, clip.clip));
@@ -1389,7 +1571,7 @@
 +        let flags = if req.looping { 1u64 } else { 0u64 };
 +        let ok=if let Some(pair)=d.pair.as_mut(){
 +            unsafe{pair.play(req.dict_hash,req.clip_hash)}
-+        } else {unsafe { task_scripted_anim_locked(d.ped, req.dict_hash, req.clip_hash, -1, flags, 0, 0.25, 0.30) }.is_some()};
++        } else {unsafe { task_scripted_anim_locked(d.ped, req.dict_hash, req.clip_hash, if req.looping {-1} else {req.duration_ms as i32}, flags, 0, 0.25, 0.30) }.is_some()};
 +        if ok {
 +            d.dispatched = true;
 +            d.started_ms = now;
@@ -1651,6 +1833,10 @@
 +    }
 +}
 +
++fn solo_finished(duration:u32, elapsed:u64)->bool {
++    duration != 0 && elapsed >= u64::from(duration)+350
++}
++
 +fn movement_cancel(armed: &mut bool, dispatched: bool, elapsed: u64, moving: bool, wheel_open: bool) -> bool {
 +    if !dispatched || wheel_open || elapsed < 650 { return false; }
 +    if !moving { *armed = true; return false; }
@@ -1660,6 +1846,11 @@
 +#[cfg(test)]
 +mod recovery_tests {
 +    use super::*;
++    #[test] fn finite_solo_ends_after_blend(){
++        assert!(!solo_finished(0,100_000));
++        assert!(!solo_finished(4000,4349));
++        assert!(solo_finished(4000,4350));
++    }
 +    #[test] fn pending_survives_movement_and_grace() {
 +        let mut armed = false;
 +        assert!(!movement_cancel(&mut armed,false,5000,true,false));
@@ -1670,7 +1861,7 @@
 +    }
 +    #[test] fn handler_and_stream_have_separate_deadlines() {
 +        let mut r = PendingNativeReq {dict_hash:1,clip_hash:1,dict_name:"d",clip_name:"c",label:"l",
-+            looping:true,requested_ms:100,dict_requested:false,handler:0,stream_started_ms:0,waiting_logged:false,last_poll_ms:0};
++            looping:true,duration_ms:0,requested_ms:100,dict_requested:false,handler:0,stream_started_ms:0,waiting_logged:false,last_poll_ms:0};
 +        assert_eq!(waiting_failure(&r,3100),None);
 +        assert!(waiting_failure(&r,12100).is_some());
 +        r.dict_requested=true; r.handler=1; r.stream_started_ms=11900;
@@ -1713,10 +1904,16 @@
 +        && !is_ped_dead_or_dying(p) && ped_current_vehicle(p).is_none() && !is_blocking_ui_open());
 +    wheel::set_can_open(eligible.is_some());
 +    let owner = ACTIVE_EMOTE.lock().ok().and_then(|g| g.as_ref().map(|d| d.ped));
++    if let Ok(mut g)=ACTIVE_EMOTE.try_lock() {
++        if let Some(d)=g.as_mut() { if d.dispatched { if let Some(p)=d.pair.as_mut() {p.sample(now.saturating_sub(d.started_ms));} } }
++    }
 +    let invalid=ACTIVE_EMOTE.lock().ok().and_then(|g|g.as_ref().and_then(|d|d.pair.as_ref().map(|p|d.dispatched && now.saturating_sub(d.started_ms)>650 && !p.valid()))).unwrap_or(false);
-+    let finished=ACTIVE_EMOTE.lock().ok().and_then(|g|g.as_ref().and_then(|d|d.pair.as_ref().map(|p|d.dispatched && p.finished(now.saturating_sub(d.started_ms))))).unwrap_or(false);
++    let finished=ACTIVE_EMOTE.lock().ok().and_then(|g|g.as_ref().map(|d| {
++        let elapsed=now.saturating_sub(d.started_ms);
++        d.dispatched && if let Some(p)=d.pair.as_ref() {p.finished(elapsed)} else {solo_finished(d.request.duration_ms,elapsed)}
++    })).unwrap_or(false);
 +    if invalid || finished || (owner.is_some() && owner != eligible) {
-+        if finished { sdk::log("Jason VIP: timed native routine finished"); }
++        if finished { sdk::log("briana_emotes: timed native routine finished"); }
 +        if invalid {sdk::log("Jason VIP: partner lost or scene interrupted");}
 +        unsafe { stop_active_emote_locked(owner.filter(|&p| player == Some(p))) };
 +    }
@@ -1816,7 +2013,7 @@
          }
      } else {
          unsafe { prompt::update_locked(false, "", false, "", false) };
-@@ -563,6 +643,19 @@
+@@ -563,6 +680,19 @@
                  IN_TICK.with(|c| c.set(false));
              }
          }
@@ -1836,7 +2033,7 @@
      }
  
      let orig = ORIG_UNLOCK.load(Ordering::Acquire);
-@@ -576,7 +669,7 @@
+@@ -576,7 +706,7 @@
  // Pause Menu -> Mod Settings -> "Lucia Emotes" Registration
  // ============================================================================
  
@@ -1845,7 +2042,7 @@
  
  extern "C" fn cb_enabled_get() -> bool {
      config::enabled()
-@@ -586,30 +679,6 @@
+@@ -586,30 +716,6 @@
      config::save();
  }
  
@@ -1876,7 +2073,7 @@
  extern "C" fn cb_move_cancel_get() -> bool {
      config::move_to_cancel()
  }
-@@ -618,77 +687,32 @@
+@@ -618,77 +724,32 @@
      config::save();
  }
  
@@ -1969,19 +2166,19 @@
 -        cb_reload_set,
 -    );
 +    if !sdk::has_mod_settings_sdk() { return; }
-+    sdk::register_choice(GROUP, "briana_emotes.joh_height", "JOH scene height", "Shared vertical adjustment for native JOH routines; applies next scene.", cb_joh_height_values, cb_joh_height_get, cb_joh_height_set);
++    sdk::register_choice(GROUP, "briana_emotes.joh_height", "JOH scene height", "Cushion-relative height adjustment for JOH; applies next scene.", cb_joh_height_values, cb_joh_height_get, cb_joh_height_set);
 +    sdk::register_choice(GROUP, "briana_emotes.seat_height", "Jason seat height", "Legacy paired routines only; applies to next scene.", cb_seat_values, cb_seat_get, cb_seat_set);
 +    sdk::register_switch(GROUP, "briana_emotes.enabled", "Enable Dance Tab", "Adds DANCE to the female protagonist radial wheel.", cb_enabled_get, cb_enabled_set);
 +    sdk::register_switch(GROUP, "briana_emotes.move_to_cancel", "Move to Cancel Dance", "Stop the dance on movement.", cb_move_cancel_get, cb_move_cancel_set);
  }
  
  // ============================================================================
-@@ -704,17 +728,18 @@
+@@ -704,17 +765,18 @@
      rva::BASE.store(base_addr, Ordering::Release);
      let has_sdk = sdk::init(tls_index);
      sdk::log(&format!(
 -        "lucia_emotes: v0.1.1 initializing (base={base_addr:#x}, tls_index={tls_index}, bbc_sdk={has_sdk}, data_dir={})",
-+        "briana_emotes: v0.2.4 recovery initializing (base={base_addr:#x}, tls_index={tls_index}, bbc_sdk={has_sdk}, data_dir={})",
++        "briana_emotes: v0.2.6 recovery initializing (base={base_addr:#x}, tls_index={tls_index}, bbc_sdk={has_sdk}, data_dir={})",
          sdk::data_dir().display()
      ));
  
@@ -1994,11 +2191,11 @@
  
      config::load();
 -    let custom_n = catalog::reload_custom_poses();
-+    
++
  
      let mut placed = 0usize;
      match unsafe {
-@@ -728,20 +753,16 @@
+@@ -728,20 +790,16 @@
      } {
          Ok(mode) => {
              placed += 1;
@@ -2020,7 +2217,7 @@
  
      sdk::log(&format!(
 -        "lucia_emotes: ready ({placed} core hooks placed, {custom_n} custom solo .panim poses loaded, female-only mode ON)"
-+        "briana_emotes: ready ({placed} core hooks placed, 20 solo + 13 paired references, female protagonist only)"
++        "briana_emotes: ready ({placed} core hooks placed, catalogue references (solo and paired), female protagonist only)"
      ));
  }
 --- a/mods/lucia-emotes/src/rva.rs

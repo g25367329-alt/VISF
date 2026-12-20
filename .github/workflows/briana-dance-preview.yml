@@ -44,9 +44,9 @@ jobs:
           Copy-Item BrianaNative/README.md package/
           if (Test-Path upstream/LICENSE) { Copy-Item upstream/LICENSE package/ }
           Get-FileHash package/mods/briana_emotes.dll -Algorithm SHA256 | Format-List | Out-File package/SHA256.txt
-          Compress-Archive -Path package/* -DestinationPath Briana-Native-Dance-0.2.4-Windows-x64.zip
+          Compress-Archive -Path package/* -DestinationPath Briana-Native-Dance-0.2.6-Windows-x64.zip
       - uses: actions/upload-artifact@v4
         with:
-          name: Briana-Native-Dance-0.2.4-Windows-x64
-          path: Briana-Native-Dance-0.2.4-Windows-x64.zip
+          name: Briana-Native-Dance-0.2.6-Windows-x64
+          path: Briana-Native-Dance-0.2.6-Windows-x64.zip
           if-no-files-found: error
