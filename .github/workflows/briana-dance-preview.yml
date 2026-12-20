@@ -1,9 +1,9 @@
-name: Briana Dance Jason VIP (Windows x64)
+name: Briana Hotfix (Windows x64)
 on:
   push:
     branches: [briana-complete-public-v8]
     paths:
-      - 'JasonVIP/**'
+      - 'BrianaHotfix/**'
       - '.github/workflows/briana-dance-preview.yml'
   workflow_dispatch:
 permissions:
@@ -18,32 +18,42 @@ jobs:
           repository: fxceless/bbc-mods
           ref: 0fb42c4b734c1c37f537e707c4c77f1c588618e5
           path: upstream
-      - name: Apply isolated source patch
+      - name: Apply source patches
         shell: pwsh
         run: |
           cd upstream
-          git apply --check ../JasonVIP/recovery.patch
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          git apply ../JasonVIP/recovery.patch
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      - name: Test animation catalog
+          foreach ($patch in @("../patches/brianna-v0.7.58.patch", "../BrianaHotfix/wardrobe-hotfix.patch", "../BrianaHotfix/recovery.patch")) {
+            git apply --check $patch
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            git apply $patch
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+      - name: Core tests
+        shell: pwsh
+        run: cargo test --lib --manifest-path upstream/mods/undress-wardrobe/Cargo.toml
+      - name: Dance tests
         shell: pwsh
         run: cargo test --manifest-path upstream/mods/lucia-emotes/Cargo.toml --target x86_64-pc-windows-msvc --target-dir dance-target
-      - name: Build standalone plugin
+      - name: Core build
+        shell: pwsh
+        run: cargo build --release --manifest-path upstream/payload/Cargo.toml
+      - name: Dance build
         shell: pwsh
         run: cargo build --release --manifest-path upstream/mods/lucia-emotes/Cargo.toml --target x86_64-pc-windows-msvc --target-dir dance-target
       - name: Package
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force package/mods | Out-Null
+          Copy-Item upstream/payload/target/release/bbc_mods.dll package/
           Copy-Item dance-target/x86_64-pc-windows-msvc/release/briana_emotes.dll package/mods/
-          Copy-Item JasonVIP/recovery.patch package/
-          Copy-Item JasonVIP/README.md package/
+          Copy-Item BrianaHotfix/*.patch package/
+          Copy-Item patches/brianna-v0.7.58.patch package/
+          Copy-Item BrianaHotfix/README.md package/
           if (Test-Path upstream/LICENSE) { Copy-Item upstream/LICENSE package/ }
-          Get-FileHash package/mods/briana_emotes.dll -Algorithm SHA256 | Format-List | Out-File package/SHA256.txt
-          Compress-Archive -Path package/* -DestinationPath Briana-Dance-Preview-0.2.1-Windows-x64.zip
+          Get-FileHash package/bbc_mods.dll, package/mods/briana_emotes.dll -Algorithm SHA256 | Format-List | Out-File package/SHA256.txt
+          Compress-Archive -Path package/* -DestinationPath Briana-Hotfix-0.2.2-Windows-x64.zip
       - uses: actions/upload-artifact@v4
         with:
-          name: Briana-Dance-Preview-0.2.1-Windows-x64
-          path: Briana-Dance-Preview-0.2.1-Windows-x64.zip
+          name: Briana-Hotfix-0.2.2-Windows-x64
+          path: Briana-Hotfix-0.2.2-Windows-x64.zip
           if-no-files-found: error
