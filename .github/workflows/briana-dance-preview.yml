@@ -1,9 +1,10 @@
-name: Briana Hotfix (Windows x64)
+name: Briana Native Dance (Windows x64)
 on:
   push:
     branches: [briana-complete-public-v8]
     paths:
-      - 'BrianaHotfix/**'
+      - 'BrianaNative/**'
+      - 'BrianaHotfix/wardrobe-hotfix.patch'
       - '.github/workflows/briana-dance-preview.yml'
   workflow_dispatch:
 permissions:
@@ -22,7 +23,7 @@ jobs:
         shell: pwsh
         run: |
           cd upstream
-          foreach ($patch in @("../patches/brianna-v0.7.58.patch", "../BrianaHotfix/wardrobe-hotfix.patch", "../BrianaHotfix/recovery.patch")) {
+          foreach ($patch in @("../patches/brianna-v0.7.58.patch", "../BrianaHotfix/wardrobe-hotfix.patch", "../BrianaNative/recovery.patch")) {
             git apply --check $patch
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
             git apply $patch
@@ -46,14 +47,15 @@ jobs:
           New-Item -ItemType Directory -Force package/mods | Out-Null
           Copy-Item upstream/payload/target/release/bbc_mods.dll package/
           Copy-Item dance-target/x86_64-pc-windows-msvc/release/briana_emotes.dll package/mods/
-          Copy-Item BrianaHotfix/*.patch package/
+          Copy-Item BrianaHotfix/wardrobe-hotfix.patch package/
+          Copy-Item BrianaNative/recovery.patch package/
           Copy-Item patches/brianna-v0.7.58.patch package/
-          Copy-Item BrianaHotfix/README.md package/
+          Copy-Item BrianaNative/README.md package/
           if (Test-Path upstream/LICENSE) { Copy-Item upstream/LICENSE package/ }
           Get-FileHash package/bbc_mods.dll, package/mods/briana_emotes.dll -Algorithm SHA256 | Format-List | Out-File package/SHA256.txt
-          Compress-Archive -Path package/* -DestinationPath Briana-Hotfix-0.2.2-Windows-x64.zip
+          Compress-Archive -Path package/* -DestinationPath Briana-Native-Dance-0.2.3-Windows-x64.zip
       - uses: actions/upload-artifact@v4
         with:
-          name: Briana-Hotfix-0.2.2-Windows-x64
-          path: Briana-Hotfix-0.2.2-Windows-x64.zip
+          name: Briana-Native-Dance-0.2.3-Windows-x64
+          path: Briana-Native-Dance-0.2.3-Windows-x64.zip
           if-no-files-found: error
