@@ -5,7 +5,7 @@
 -name = "lucia-emotes"
 -version = "0.1.1"
 +name = "briana-dance"
-+version = "0.2.3"
++version = "0.2.4"
  edition = "2024"
  license = "GPL-3.0-or-later"
 -description = "Lucia Native Emote, Twerk & Seductive Pose Wheel (Native anim.rpf + Custom .panim Solo Poses, VODKA + LARP)"
@@ -63,7 +63,7 @@
      count
  }
  
-@@ -348,461 +348,211 @@
+@@ -348,461 +348,295 @@
      pub kind: SlotKind,
  }
  
@@ -177,8 +177,12 @@
 -        clip: "base",
 -        looping: true,
 -    },
--];
--
++const DANCE_0: &[NativeClip] = &[
++    NativeClip { label: "Standing Twerk", dict: "scripted@non_interactive_events@ped_twerk@showoff_twerk", clip: "1f_standing_loop_ped_00", looping: true },
++    NativeClip { label: "Street Twerk (Style A)", dict: "ambient@scenarios@stand@dance@twerk@female_a@average@base", clip: "base", looping: true },
++    NativeClip { label: "Street Twerk (Style B)", dict: "ambient@scenarios@stand@dance@twerk@female_b@average@base", clip: "base", looping: true },
+ ];
+ 
 -// --- Slot 1: SEDUCTIVE DANCE (13 verified hip-hop, latin & cage clips) ---
 -const SLOT_DANCE: &[NativeClip] = &[
 -    NativeClip {
@@ -259,22 +263,14 @@
 -        clip: "pose_d_base_ped_00",
 -        looping: true,
 -    },
--];
--
++const DANCE_1: &[NativeClip] = &[
++    NativeClip { label: "Hands-on-Ground Twerk", dict: "scripted@non_interactive_events@ped_twerk@showoff_twerk", clip: "1f_hands_on_ground_loop_ped_00", looping: true },
+ ];
+ 
 -// --- Slot 2: STRIP & TEASE (17 verified private-dance, strip-tease & VIP clips) ---
 -const SLOT_TEASE: &[NativeClip] = &[
 -    NativeClip {
 -        label: "Front Grind Loop",
-+const DANCE_0: &[NativeClip] = &[
-+    NativeClip { label: "Standing Twerk", dict: "scripted@non_interactive_events@ped_twerk@showoff_twerk", clip: "1f_standing_loop_ped_00", looping: true },
-+    NativeClip { label: "Street Twerk (Style A)", dict: "ambient@scenarios@stand@dance@twerk@female_a@average@base", clip: "base", looping: true },
-+    NativeClip { label: "Street Twerk (Style B)", dict: "ambient@scenarios@stand@dance@twerk@female_b@average@base", clip: "base", looping: true },
-+];
-+
-+const DANCE_1: &[NativeClip] = &[
-+    NativeClip { label: "Hands-on-Ground Twerk", dict: "scripted@non_interactive_events@ped_twerk@showoff_twerk", clip: "1f_hands_on_ground_loop_ped_00", looping: true },
-+];
-+
 +const DANCE_2: &[NativeClip] = &[
 +    NativeClip { label: "Sexy Hip-Hop (Max)", dict: "ambient@scenarios@stand@dance@hiphop@sexy@max@female_a@average@base", clip: "base", looping: true },
 +    NativeClip { label: "Sexy Hip-Hop (High)", dict: "ambient@scenarios@stand@dance@hiphop@sexy@high@female_a@average@base", clip: "base", looping: true },
@@ -456,9 +452,176 @@
 -        dict: "scripted@businesses@strip_club@joh@club_joh_vip_pole_dancer@pose_x",
 -        clip: "pose_x_no_contact_02_ped_00",
 -        looping: true,
--    },
--];
--
++        clip_female: "loop_top_1m_1f_ped_00",
++        clip_male: "loop_top_1m_1f_ped_01",
++        female_right: -0.236,
++        female_fwd: 0.231,
++        female_dz: -0.001,
++        female_dyaw_deg: -127.7,
++        duration_ms: 0, source_joh: false,
++    },
++    PairedLapMove {
++        label: "On-Top Flourish",
++        dict: "scripted@non_interactive_events@club@delights@private_dance@dancer_private_dance",
++        clip_female: "flourish_top_1_1m_1f_ped_00",
++        clip_male: "flourish_top_1_1m_1f_ped_01",
++        female_right: -0.236,
++        female_fwd: 0.231,
++        female_dz: -0.001,
++        female_dyaw_deg: -127.7,
++        duration_ms: 0, source_joh: false,
++    },
++    PairedLapMove {
++        label: "VIP Hands-On Tease",
++        dict: "scripted@non_interactive_events@club@vip@hangout@handsy",
++        clip_female: "handsy_sitting_loop_ped_00",
++        clip_male: "handsy_sitting_loop_ped_01",
++        female_right: 0.235,
++        female_fwd: 0.218,
++        female_dz: -0.035,
++        female_dyaw_deg: 92.9,
++        duration_ms: 0, source_joh: false,
++    },
++    PairedLapMove {
++        label: "JOH Front Rhythm", dict: JOH_VIP_DICT,
++        clip_female: "dancer_front_male_a_loop_ped_00",
++        clip_male: "dancer_front_male_a_loop_jason",
++        // Native initial transforms are resolved at runtime; legacy offsets unused.
++        female_right: 0.0, female_fwd: 0.0, female_dz: 0.0,
++        female_dyaw_deg: 0.0,
++        duration_ms: 0, source_joh: true,
++    },
++    PairedLapMove {
++        label: "JOH Shimmy", dict: JOH_VIP_DICT,
++        clip_female: "dancer_front_male_a_flourish_shimmy_ped_00",
++        clip_male: "dancer_front_male_a_flourish_shimmy_jason",
++        // Native initial transforms are resolved at runtime; legacy offsets unused.
++        female_right: 0.0, female_fwd: 0.0, female_dz: 0.0,
++        female_dyaw_deg: 0.0,
++        duration_ms: 6600, source_joh: true,
++    },
++    PairedLapMove {
++        label: "JOH Three-Point Dance", dict: JOH_VIP_DICT,
++        clip_female: "dancer_front_male_a_flourish_threepointdance_ped_00",
++        clip_male: "dancer_front_male_a_flourish_threepointdance_jason",
++        // Native initial transforms are resolved at runtime; legacy offsets unused.
++        female_right: 0.0, female_fwd: 0.0, female_dz: 0.0,
++        female_dyaw_deg: 0.0,
++        duration_ms: 15967, source_joh: true,
++    },
++    PairedLapMove {
++        label: "JOH Rear Rhythm", dict: JOH_VIP_DICT,
++        clip_female: "dancer_rear_male_a_loop_ped_00",
++        clip_male: "dancer_rear_male_a_loop_jason",
++        // Native initial transforms are resolved at runtime; legacy offsets unused.
++        female_right: 0.0, female_fwd: 0.0, female_dz: 0.0,
++        female_dyaw_deg: 0.0,
++        duration_ms: 0, source_joh: true,
++    },
++    PairedLapMove {
++        label: "JOH Standing Dance", dict: JOH_VIP_DICT,
++        clip_female: "dancer_rear_male_a_flourish_stand_ped_00",
++        clip_male: "dancer_rear_male_a_flourish_stand_jason",
++        // Native initial transforms are resolved at runtime; legacy offsets unused.
++        female_right: 0.0, female_fwd: 0.0, female_dz: 0.0,
++        female_dyaw_deg: 0.0,
++        duration_ms: 13667, source_joh: true,
++    },
++    PairedLapMove {
++        label: "JOH Squat Dance", dict: JOH_VIP_DICT,
++        clip_female: "dancer_rear_male_a_flourish_squat_ped_00",
++        clip_male: "dancer_rear_male_a_flourish_squat_jason",
++        // Native initial transforms are resolved at runtime; legacy offsets unused.
++        female_right: 0.0, female_fwd: 0.0, female_dz: 0.0,
++        female_dyaw_deg: 0.0,
++        duration_ms: 10267, source_joh: true,
++    },
++    PairedLapMove {
++        label: "JOH Ground Steps", dict: JOH_VIP_DICT,
++        clip_female: "dancer_front_male_a_flourish_groundlegs_ped_00",
++        clip_male: "dancer_front_male_a_flourish_groundlegs_jason",
++        female_right: 0.0, female_fwd: 0.0, female_dz: 0.0, female_dyaw_deg: 0.0,
++        duration_ms: 13800, source_joh: true,
++    },
++    PairedLapMove {
++        label: "JOH Front Leg Movement", dict: JOH_VIP_DICT,
++        clip_female: "dancer_front_male_a_flourish_legrub_ped_00",
++        clip_male: "dancer_front_male_a_flourish_legrub_jason",
++        female_right: 0.0, female_fwd: 0.0, female_dz: 0.0, female_dyaw_deg: 0.0,
++        duration_ms: 6700, source_joh: true,
++    },
++    PairedLapMove {
++        label: "JOH Right Step-Up", dict: JOH_VIP_DICT,
++        clip_female: "dancer_front_male_a_flourish_viprightlegstepup_ped_00",
++        clip_male: "dancer_front_male_a_flourish_viprightlegstepup_jason",
++        female_right: 0.0, female_fwd: 0.0, female_dz: 0.0, female_dyaw_deg: 0.0,
++        duration_ms: 18233, source_joh: true,
++    },
++    PairedLapMove {
++        label: "JOH Front Variation", dict: JOH_VIP_DICT,
++        clip_female: "dancer_front_male_a_flourish_vipunderplay_ped_00",
++        clip_male: "dancer_front_male_a_flourish_vipunderplay_jason",
++        female_right: 0.0, female_fwd: 0.0, female_dz: 0.0, female_dyaw_deg: 0.0,
++        duration_ms: 12333, source_joh: true,
++    },
++    PairedLapMove {
++        label: "JOH Front to Rear", dict: JOH_VIP_DICT,
++        clip_female: "dancer_front_male_a_to_dancer_rear_male_a_ped_00",
++        clip_male: "dancer_front_male_a_to_dancer_rear_male_a_jason",
++        female_right: 0.0, female_fwd: 0.0, female_dz: 0.0, female_dyaw_deg: 0.0,
++        duration_ms: 9300, source_joh: true,
++    },
++    PairedLapMove {
++        label: "JOH Rear Variation A", dict: JOH_VIP_DICT,
++        clip_female: "dancer_rear_male_a_flourish_boobrub_ped_00",
++        clip_male: "dancer_rear_male_a_flourish_boobrub_jason",
++        female_right: 0.0, female_fwd: 0.0, female_dz: 0.0, female_dyaw_deg: 0.0,
++        duration_ms: 10633, source_joh: true,
++    },
++    PairedLapMove {
++        label: "JOH Rear Variation B", dict: JOH_VIP_DICT,
++        clip_female: "dancer_rear_male_a_flourish_grind_ped_00",
++        clip_male: "dancer_rear_male_a_flourish_grind_jason",
++        female_right: 0.0, female_fwd: 0.0, female_dz: 0.0, female_dyaw_deg: 0.0,
++        duration_ms: 13633, source_joh: true,
++    },
++    PairedLapMove {
++        label: "JOH Rear Leg Movement", dict: JOH_VIP_DICT,
++        clip_female: "dancer_rear_male_a_flourish_legrub_ped_00",
++        clip_male: "dancer_rear_male_a_flourish_legrub_jason",
++        female_right: 0.0, female_fwd: 0.0, female_dz: 0.0, female_dyaw_deg: 0.0,
++        duration_ms: 11300, source_joh: true,
++    },
++    PairedLapMove {
++        label: "JOH Standing Variation", dict: JOH_VIP_DICT,
++        clip_female: "dancer_rear_male_a_flourish_standslap_ped_00",
++        clip_male: "dancer_rear_male_a_flourish_standslap_jason",
++        female_right: 0.0, female_fwd: 0.0, female_dz: 0.0, female_dyaw_deg: 0.0,
++        duration_ms: 10000, source_joh: true,
++    },
++    PairedLapMove {
++        label: "JOH Rear to Front", dict: JOH_VIP_DICT,
++        clip_female: "dancer_rear_male_a_to_dancer_front_male_a_ped_00",
++        clip_male: "dancer_rear_male_a_to_dancer_front_male_a_jason",
++        female_right: 0.0, female_fwd: 0.0, female_dz: 0.0, female_dyaw_deg: 0.0,
++        duration_ms: 12567, source_joh: true,
++    },
++    PairedLapMove {
++        label: "JOH Front Transition", dict: JOH_VIP_DICT,
++        clip_female: "dancer_front_male_a_top_off_ped_00",
++        clip_male: "dancer_front_male_a_top_off_jason",
++        female_right: 0.0, female_fwd: 0.0, female_dz: 0.0, female_dyaw_deg: 0.0,
++        duration_ms: 10133, source_joh: true,
++    },
++    PairedLapMove {
++        label: "JOH Rear Transition", dict: JOH_VIP_DICT,
++        clip_female: "dancer_rear_male_a_top_off_ped_00",
++        clip_male: "dancer_rear_male_a_top_off_jason",
++        female_right: 0.0, female_fwd: 0.0, female_dz: 0.0, female_dyaw_deg: 0.0,
++        duration_ms: 8833, source_joh: true,
+     },
+ ];
+ 
 -// --- Slot 3: FLOOR & LOUNGE (8 verified floor-dancer, sunbathe & yoga poses) ---
 -const SLOT_FLOOR: &[NativeClip] = &[
 -    NativeClip {
@@ -605,92 +768,6 @@
 -    },
 -];
 -
-+        clip_female: "loop_top_1m_1f_ped_00",
-+        clip_male: "loop_top_1m_1f_ped_01",
-+        female_right: -0.236,
-+        female_fwd: 0.231,
-+        female_dz: -0.001,
-+        female_dyaw_deg: -127.7,
-+        duration_ms: 0, source_joh: false,
-+    },
-+    PairedLapMove {
-+        label: "On-Top Flourish",
-+        dict: "scripted@non_interactive_events@club@delights@private_dance@dancer_private_dance",
-+        clip_female: "flourish_top_1_1m_1f_ped_00",
-+        clip_male: "flourish_top_1_1m_1f_ped_01",
-+        female_right: -0.236,
-+        female_fwd: 0.231,
-+        female_dz: -0.001,
-+        female_dyaw_deg: -127.7,
-+        duration_ms: 0, source_joh: false,
-+    },
-+    PairedLapMove {
-+        label: "VIP Hands-On Tease",
-+        dict: "scripted@non_interactive_events@club@vip@hangout@handsy",
-+        clip_female: "handsy_sitting_loop_ped_00",
-+        clip_male: "handsy_sitting_loop_ped_01",
-+        female_right: 0.235,
-+        female_fwd: 0.218,
-+        female_dz: -0.035,
-+        female_dyaw_deg: 92.9,
-+        duration_ms: 0, source_joh: false,
-+    },
-+    PairedLapMove {
-+        label: "JOH Front Rhythm", dict: JOH_VIP_DICT,
-+        clip_female: "dancer_front_male_a_loop_ped_00",
-+        clip_male: "dancer_front_male_a_loop_jason",
-+        // Estimated start transforms: these require in-game calibration.
-+        female_right: 0.0, female_fwd: 0.60, female_dz: -0.001,
-+        female_dyaw_deg: 179.3,
-+        duration_ms: 0, source_joh: true,
-+    },
-+    PairedLapMove {
-+        label: "JOH Shimmy", dict: JOH_VIP_DICT,
-+        clip_female: "dancer_front_male_a_flourish_shimmy_ped_00",
-+        clip_male: "dancer_front_male_a_flourish_shimmy_jason",
-+        // Estimated start transforms: these require in-game calibration.
-+        female_right: 0.0, female_fwd: 0.60, female_dz: -0.001,
-+        female_dyaw_deg: 179.3,
-+        duration_ms: 6600, source_joh: true,
-+    },
-+    PairedLapMove {
-+        label: "JOH Three-Point Dance", dict: JOH_VIP_DICT,
-+        clip_female: "dancer_front_male_a_flourish_threepointdance_ped_00",
-+        clip_male: "dancer_front_male_a_flourish_threepointdance_jason",
-+        // Estimated start transforms: these require in-game calibration.
-+        female_right: 0.0, female_fwd: 0.60, female_dz: -0.001,
-+        female_dyaw_deg: 179.3,
-+        duration_ms: 15967, source_joh: true,
-+    },
-+    PairedLapMove {
-+        label: "JOH Rear Rhythm", dict: JOH_VIP_DICT,
-+        clip_female: "dancer_rear_male_a_loop_ped_00",
-+        clip_male: "dancer_rear_male_a_loop_jason",
-+        // Estimated start transforms: these require in-game calibration.
-+        female_right: 0.0, female_fwd: 0.60, female_dz: -0.001,
-+        female_dyaw_deg: 4.8,
-+        duration_ms: 0, source_joh: true,
-+    },
-+    PairedLapMove {
-+        label: "JOH Standing Dance", dict: JOH_VIP_DICT,
-+        clip_female: "dancer_rear_male_a_flourish_stand_ped_00",
-+        clip_male: "dancer_rear_male_a_flourish_stand_jason",
-+        // Estimated start transforms: these require in-game calibration.
-+        female_right: 0.0, female_fwd: 0.60, female_dz: -0.001,
-+        female_dyaw_deg: 4.8,
-+        duration_ms: 13667, source_joh: true,
-+    },
-+    PairedLapMove {
-+        label: "JOH Squat Dance", dict: JOH_VIP_DICT,
-+        clip_female: "dancer_rear_male_a_flourish_squat_ped_00",
-+        clip_male: "dancer_rear_male_a_flourish_squat_jason",
-+        // Estimated start transforms: these require in-game calibration.
-+        female_right: 0.0, female_fwd: 0.60, female_dz: -0.001,
-+        female_dyaw_deg: 4.8,
-+        duration_ms: 10267, source_joh: true,
-+    },
-+];
-+
 +const fn pair_clip(i:usize)->NativeClip {
 +    let m=&LAP_DANCE_MOVES[i];
 +    NativeClip{label:m.label,dict:m.dict,clip:m.clip_female,looping:m.duration_ms==0}
@@ -723,7 +800,7 @@
  ];
  
  pub fn variant_count(slot: usize) -> usize {
-@@ -833,38 +583,37 @@
+@@ -833,38 +667,37 @@
  #[cfg(test)]
  mod tests {
      use super::*;
@@ -738,6 +815,10 @@
 +        for (i, slot) in WHEEL_SLOTS.iter().enumerate() {
              if let SlotKind::Native(clips) = slot.kind {
 -                assert!(!clips.is_empty(), "empty native slot {}", slot.category);
+-                for c in clips {
+-                    assert_ne!(c.dict_hash(), 0, "zero dict hash for {}", c.label);
+-                    assert_ne!(c.clip_hash(), 0, "zero clip hash for {}", c.label);
+-                    total_clips += 1;
 +                assert!(!clips.is_empty());
 +                assert_eq!(variant_count(i), clips.len());
 +                for (j, c) in clips.iter().enumerate() {
@@ -747,30 +828,16 @@
 +                    assert_eq!(c.looping, i != 6 || LAP_DANCE_MOVES[j].duration_ms == 0);
 +                    assert_eq!(variant_label(i, j), c.label);
 +                    total += 1;
-+                }
-+            }
-+        }
-+        assert_eq!(total, 20 + LAP_DANCE_MOVES.len());
-+        assert!(matches!(WHEEL_SLOTS[7].kind, SlotKind::StopEmote));
-+    }
-+    #[test]
-+    fn free_roam_categories_do_not_reference_props_or_group_roles() {
-+        for slot in &WHEEL_SLOTS[..4] {
-+            if let SlotKind::Native(clips) = slot.kind {
-                 for c in clips {
--                    assert_ne!(c.dict_hash(), 0, "zero dict hash for {}", c.label);
--                    assert_ne!(c.clip_hash(), 0, "zero clip hash for {}", c.label);
--                    total_clips += 1;
-+                    assert!(!c.dict.contains("@prop@"));
-+                    assert!(!c.dict.contains("_group"));
-+                    assert!(!c.dict.contains("_duo"));
                  }
              }
          }
 -        assert!(total_clips >= 70, "expected >= 70 native clips, got {total_clips}");
 -    }
 -
--    #[test]
++        assert_eq!(total, 20 + LAP_DANCE_MOVES.len());
++        assert!(matches!(WHEEL_SLOTS[7].kind, SlotKind::StopEmote));
++    }
+     #[test]
 -    fn parses_compiled_solo_panim_files() {
 -        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("poses");
 -        let mut parsed = 0usize;
@@ -783,8 +850,16 @@
 -                assert!(pose.frame_count >= 1);
 -                assert!(pose.actor.tracks.len() >= 30);
 -                parsed += 1;
--            }
--        }
++    fn free_roam_categories_do_not_reference_props_or_group_roles() {
++        for slot in &WHEEL_SLOTS[..4] {
++            if let SlotKind::Native(clips) = slot.kind {
++                for c in clips {
++                    assert!(!c.dict.contains("@prop@"));
++                    assert!(!c.dict.contains("_group"));
++                    assert!(!c.dict.contains("_duo"));
++                }
+             }
+         }
 -        assert_eq!(parsed, 12, "expected 12 compiled starter solo .panim poses");
 -    }
 -}
@@ -803,7 +878,7 @@
      pub panim_jiggle_enabled: bool,
      pub default_mood_idx: usize,
 +    pub jason_seat_height_idx: usize,
-+    pub joh_spacing_idx: usize,
++    pub joh_height_idx: usize,
  }
  
  impl Default for EmoteConfig {
@@ -812,7 +887,7 @@
              panim_jiggle_enabled: true,
              default_mood_idx: 1, // Flirty Smile
 +            jason_seat_height_idx: 3,
-+            joh_spacing_idx: 1,
++            joh_height_idx: 3,
          }
      }
  }
@@ -824,9 +899,9 @@
 +pub const SEAT_HEIGHTS: [f32; 8] = [-0.70, -0.60, -0.50, -0.45, -0.40, -0.30, -0.20, 0.0];
 +pub fn seat_height() -> f32 { SEAT_HEIGHTS[JASON_SEAT_HEIGHT_IDX.load(Ordering::Acquire).min(SEAT_HEIGHTS.len()-1)] }
 +
-+pub static JOH_SPACING_IDX: AtomicUsize = AtomicUsize::new(1);
-+pub const JOH_SPACINGS: [f32; 5] = [0.40, 0.60, 0.80, 1.00, 1.20];
-+pub fn joh_spacing()->f32 { JOH_SPACINGS[JOH_SPACING_IDX.load(Ordering::Acquire).min(JOH_SPACINGS.len()-1)] }
++pub static JOH_HEIGHT_IDX: AtomicUsize = AtomicUsize::new(3);
++pub const JOH_HEIGHTS: [f32; 7] = [-0.60, -0.40, -0.20, 0.0, 0.20, 0.40, 0.60];
++pub fn joh_height()->f32 { JOH_HEIGHTS[JOH_HEIGHT_IDX.load(Ordering::Acquire).min(JOH_HEIGHTS.len()-1)] }
 +
  pub static DEFAULT_MOOD_IDX: AtomicUsize = AtomicUsize::new(1);
  
@@ -836,7 +911,7 @@
      PANIM_JIGGLE_ENABLED.store(cfg.panim_jiggle_enabled, Ordering::Release);
      DEFAULT_MOOD_IDX.store(cfg.default_mood_idx.min(4), Ordering::Release);
 +    JASON_SEAT_HEIGHT_IDX.store(cfg.jason_seat_height_idx.min(SEAT_HEIGHTS.len()-1), Ordering::Release);
-+    JOH_SPACING_IDX.store(cfg.joh_spacing_idx.min(JOH_SPACINGS.len()-1), Ordering::Release);
++    JOH_HEIGHT_IDX.store(cfg.joh_height_idx.min(JOH_HEIGHTS.len()-1), Ordering::Release);
      crate::face::set_mood(crate::face::FaceMood::from_usize(cfg.default_mood_idx));
      if !p.exists() {
          save();
@@ -845,13 +920,13 @@
          panim_jiggle_enabled: PANIM_JIGGLE_ENABLED.load(Ordering::Acquire),
          default_mood_idx: DEFAULT_MOOD_IDX.load(Ordering::Acquire),
 +        jason_seat_height_idx: JASON_SEAT_HEIGHT_IDX.load(Ordering::Acquire),
-+        joh_spacing_idx: JOH_SPACING_IDX.load(Ordering::Acquire),
++        joh_height_idx: JOH_HEIGHT_IDX.load(Ordering::Acquire),
      };
      let dir = sdk::data_dir();
      let _ = fs::create_dir_all(&dir);
 --- a/mods/lucia-emotes/src/lib.rs
 +++ b/mods/lucia-emotes/src/lib.rs
-@@ -1,12 +1,162 @@
+@@ -1,12 +1,261 @@
 -//! Lucia Native Emote, Twerk & Seductive Pose Wheel (`mods\lucia_emotes.dll`).
 -//!
 -//! Universal VODKA + LARP plugin DLL exporting `bbc_mod_init(base, tls_index)`.
@@ -861,7 +936,7 @@
 -//! live breast/butt physics + VI CBBE scale preservation), native `FaceEngine` expressions,
 -//! native `CUiPrompt` bottom-right controls, and Pause Menu > Mod Settings > `Lucia Emotes`.
 -
-+//! Briana Dance 0.2.3. Native solo and paired chair routines.
++//! Briana Dance 0.2.4. Native solo and paired chair routines.
 +mod pair {
 +use crate::math::{Vec3, joaat32};
 +use crate::rva::*;
@@ -877,13 +952,63 @@
 +fn male_anchor(seat:usize, dz:f32)->Vec3 {
 +    let p=SEATS[seat].0; Vec3::new(p.x,p.y,p.z+dz)
 +}
-+fn aligned(i:usize, seat:usize,joh_spacing:f32)->(Vec3,f32) {
++fn aligned(i:usize, seat:usize)->(Vec3,f32) {
 +    let m=&LAP_DANCE_MOVES[i];
 +    let (p,a)=SEATS[seat];
 +    let (s,c)=a.sin_cos();
-+    let forward=if m.source_joh { joh_spacing } else { m.female_fwd };
++    let forward=m.female_fwd;
 +    (Vec3::new(p.x+c*m.female_right-s*forward,p.y+s*m.female_right+c*forward,p.z+m.female_dz),
 +        (a+m.female_dyaw_deg.to_radians()+std::f32::consts::PI).rem_euclid(std::f32::consts::TAU)-std::f32::consts::PI)
++}
++// VISF: booth standing center = floor + 0.965; actual cushion is used only
++// to calibrate the shared scene height. No independent dancer spacing.
++const FLOOR_Z: f32 = 5.62;
++const SEAT_SURFACE_Z:[f32;2]=[6.12,6.08];
++fn scene_floor(seat:usize)->(f32,f32){
++    let (p,yaw)=SEATS[seat];
++    let checks=[
++        (RVA_WORLD_PROBE_CTOR, ENTRY_WORLD_PROBE_CTOR),
++        (RVA_WORLD_PROBE_GET, ENTRY_WORLD_PROBE_GET),
++        (RVA_WORLD_PROBE_SET_SE, ENTRY_WORLD_PROBE_SET_SE),
++        (RVA_WORLD_PROBE_SET_RES, ENTRY_WORLD_PROBE_SET_RES),
++        (RVA_WORLD_PROBE_SUBMIT, ENTRY_WORLD_PROBE_SUBMIT),
++    ];
++    let surface=SEAT_SURFACE_Z[seat];
++    if !checks.iter().all(|(r,e)|check_bytes_or_hooked(base()+*r,e)){return(FLOOR_Z,surface)}
++    let (sin,cos)=yaw.sin_cos();
++    let x=p.x-sin*0.72; let y=p.y+cos*0.72;
++    let floor=probe_world_ray(Vec3::new(x,y,FLOOR_Z+0.35),Vec3::new(x,y,FLOOR_Z-0.35),WORLD_PROBE_FLAGS_MAP_AND_PROPS)
++        .map(|v|v.z).filter(|z|(*z-FLOOR_Z).abs()<=0.35).unwrap_or(FLOOR_Z);
++    let cushion=probe_world_ray(Vec3::new(p.x,p.y,surface+0.25),Vec3::new(p.x,p.y,(floor+0.22).max(surface-0.25)),WORLD_PROBE_FLAGS_MAP_AND_PROPS)
++        .map(|v|v.z).filter(|z|(*z-surface).abs()<=0.25 && *z>=floor+0.22).unwrap_or(surface);
++    (floor,cushion)
++}
++fn world_offset(v:Vec3,yaw:f32)->Vec3{
++    let (s,c)=yaw.sin_cos(); Vec3::new(c*v.x-s*v.y,s*v.x+c*v.y,v.z)
++}
++fn plus(a:Vec3,b:Vec3)->Vec3{Vec3::new(a.x+b.x,a.y+b.y,a.z+b.z)}
++#[derive(Clone,Copy)]
++struct Scene { origin:Vec3, male:Vec3,female:Vec3,yaw:f32,male_yaw:f32,female_yaw:f32 }
++fn native_scene(seat:usize,floor:f32,surface:f32,mover_m:Vec3,mover_f:Vec3,adjust:f32,male_local_yaw:f32,female_local_yaw:f32)->Option<Scene>{
++    let (p,male_yaw)=SEATS[seat];
++    if !male_local_yaw.is_finite()||!female_local_yaw.is_finite(){return None}
++    let yaw=male_yaw-male_local_yaw;
++    let female_yaw=yaw+female_local_yaw;
++    let finite=|v:Vec3| v.x.is_finite()&&v.y.is_finite()&&v.z.is_finite();
++    if !finite(mover_m)||!finite(mover_f)||!floor.is_finite()||!surface.is_finite()||!adjust.is_finite() {return None}
++    if mover_m.x.hypot(mover_m.y)>3.0||mover_f.x.hypot(mover_f.y)>3.0||mover_m.z.abs()>2.0||mover_f.z.abs()>2.0{return None}
++    let rm=world_offset(mover_m,yaw);let rf=world_offset(mover_f,yaw);
++    // VISF uses a floor origin for clips with positive authored elevation.
++    // For center-relative clips retain its standing-center convention.
++    let z=if mover_m.z>=0.45 {floor} else {floor+0.965};
++    let cushion=((surface-floor)-0.46).clamp(-0.12,0.18);
++    let origin=Vec3::new(p.x-rm.x,p.y-rm.y,z+cushion+adjust.clamp(-0.6,0.6));
++    let male=plus(origin,rm);let female=plus(origin,rf);
++    if !finite(origin)||!finite(male)||!finite(female)
++        || (female.x-male.x).hypot(female.y-male.y)>2.0
++        || male.z<floor-0.15||male.z>floor+1.55
++        || female.z<floor-0.15||female.z>floor+1.85{return None}
++    Some(Scene{origin,male,female,yaw,male_yaw,female_yaw})
 +}
 +fn key(p:usize)->Option<u64>{
 +    if !is_ped_live(p){return None}
@@ -903,7 +1028,7 @@
 +    fn ready(&self)->bool { self.same() && !is_ped_dead_or_dying(self.p) && ped_current_vehicle(self.p).is_none() }
 +    fn at(&self,pos:Vec3,r:f32)->bool {self.ready() && entity_world_pos(self.p).is_some_and(|p|near(p,pos,r))}
 +}
-+pub struct Pair { f:Actor, m:Actor, seat:usize, i:usize, male_dz:f32, joh_spacing:f32, moved:bool }
++pub struct Pair { f:Actor, m:Actor, seat:usize, i:usize, male_dz:f32, joh_height:f32, scene:Option<Scene>, moved:bool }
 +impl Pair {
 +    pub fn find(p:usize,i:usize)->Result<Self,&'static str>{
 +        if !check_bytes_or_hooked(base()+RVA_SET_ENTITY_COORDS,ENTRY_SET_ENTITY_COORDS){return Err("position API unavailable")}
@@ -923,10 +1048,16 @@
 +        let seat=(0..2).filter(|&j|!occupied[j] && near(f.origin,SEATS[j].0,4.0) && near(m.origin,SEATS[j].0,7.0))
 +            .min_by(|&a,&b|{let dist=|k:usize| (SEATS[k].0.x-f.origin.x).hypot(SEATS[k].0.y-f.origin.y);dist(a).total_cmp(&dist(b))})
 +            .ok_or("stand near an empty upstairs Jack of Hearts VIP seat")?;
-+        Ok(Self{f,m,seat,i,male_dz:crate::config::seat_height(),joh_spacing:crate::config::joh_spacing(),moved:false})
++        Ok(Self{f,m,seat,i,male_dz:crate::config::seat_height(),joh_height:crate::config::joh_height(),scene:None,moved:false})
 +    }
 +    pub fn valid(&self)->bool {
-+        if self.moved {self.f.at(aligned(self.i,self.seat,self.joh_spacing).0,1.6) && self.m.at(male_anchor(self.seat,self.male_dz),1.6)}
++        if self.moved {
++            if let Some(scene)=self.scene {
++                let in_bounds=|actor:Actor,anchor:Vec3| actor.ready() && entity_world_pos(actor.p).is_some_and(|p|
++                    (p.z-anchor.z).abs()<=0.85 && (p.x-anchor.x).hypot(p.y-anchor.y)<=2.0);
++                in_bounds(self.f,scene.female)&&in_bounds(self.m,scene.male)
++            } else { self.f.at(aligned(self.i,self.seat).0,1.6) && self.m.at(male_anchor(self.seat,self.male_dz),1.6) }
++        }
 +        else {self.f.at(self.f.origin,1.5) && self.m.at(self.m.origin,1.5)}
 +    }
 +    pub unsafe fn play(&mut self,dh:u32,cf:u32)->bool{
@@ -934,21 +1065,50 @@
 +        let cm=joaat32(mv.clip_male);
 +        let (duration,flags) = if mv.duration_ms == 0 { (-1,1) } else { (mv.duration_ms as i32,0) };
 +        if !self.valid() || !is_valid_ptr(unsafe{get_anim_clip_locked(dh,cm)}) || !is_valid_ptr(unsafe{get_anim_clip_locked(dh,cf)}) {return false}
-+        let (_,a)=SEATS[self.seat]; let p=male_anchor(self.seat,self.male_dz); let (q,b)=aligned(self.i,self.seat,self.joh_spacing);
++        let (_,a)=SEATS[self.seat]; let p=male_anchor(self.seat,self.male_dz); let (q,b)=aligned(self.i,self.seat);
 +        let mut busy=false;
 +        for_each_live_ped(self.f.p,|ped,pos,_|{if ped!=self.m.p && near(pos,p,1.35){busy=true}});
 +        if busy {sdk::log("Jason: seat occupied");return false}
-+        unsafe {
-+            if entity_to_ref16_locked(self.m.p).is_none() || entity_to_ref16_locked(self.f.p).is_none(){return false}
-+            self.moved=true;
-+            set_entity_coords_locked(self.m.p,p,a);
-+            set_entity_coords_locked(self.f.p,q,b);
-+            if task_scripted_anim_locked(self.m.p,dh,cm,duration,flags,0,0.28,0.35).is_none() ||
-+               task_scripted_anim_locked(self.f.p,dh,cf,duration,flags,0,0.28,0.35).is_none() {
-+                self.end(dh,cf); return false
++        if mv.source_joh {
++            if !check_bytes_or_hooked(base()+RVA_CLIP_GET_INITIAL_TRANSFORM,ENTRY_CLIP_GET_INITIAL_TRANSFORM){
++                sdk::log("Jason: native mover API unavailable; no actors moved");return false
++            }
++            let Some((mm,my))= (unsafe {clip_initial_mover_locked(get_anim_clip_locked(dh,cm))}) else{return false};
++            let Some((mf,fy))= (unsafe {clip_initial_mover_locked(get_anim_clip_locked(dh,cf))}) else{return false};
++            let (floor,cushion)=scene_floor(self.seat);
++            let Some(scene)=native_scene(self.seat,floor,cushion,mm,mf,self.joh_height,my,fy) else{
++                sdk::log(&format!("Jason: rejected out-of-range mover positions: male=({:.3},{:.3},{:.3}) female=({:.3},{:.3},{:.3}) floor={floor:.3}",mm.x,mm.y,mm.z,mf.x,mf.y,mf.z));return false
++            };
++            let mut occupied=false;
++            for_each_live_ped(self.f.p,|ped,pos,_|{if ped!=self.m.p&&(near(pos,scene.male,0.9)||near(pos,scene.female,0.9)){occupied=true}});
++            if occupied{return false}
++            // Both clips receive exactly the same world scene origin. The engine
++            // applies their respective initial offsets and native mover once.
++            let flags=flags|ANIM_FLAG_EXTRACT_INITIAL_OFFSET|ANIM_FLAG_OVERRIDE_PHYSICS|ANIM_FLAG_USE_KINEMATIC_PHYSICS|ANIM_FLAG_NOT_INTERRUPTABLE;
++            if unsafe{entity_to_ref16_locked(self.m.p)}.is_none()||unsafe{entity_to_ref16_locked(self.f.p)}.is_none(){return false}
++            self.moved=true;self.scene=Some(scene);
++            sdk::log(&format!("JOH native origin=({:.3},{:.3},{:.3}) floor={floor:.3} cushion={cushion:.3} male_start=({:.3},{:.3},{:.3}) female_start=({:.3},{:.3},{:.3})",scene.origin.x,scene.origin.y,scene.origin.z,scene.male.x,scene.male.y,scene.male.z,scene.female.x,scene.female.y,scene.female.z));
++            unsafe{
++                set_entity_coords_locked(self.m.p,scene.male,scene.male_yaw);
++                set_entity_coords_locked(self.f.p,scene.female,scene.female_yaw);
++                if task_scripted_anim_at_origin_locked(self.m.p,dh,cm,duration,flags,0,0.28,0.35,scene.origin,scene.yaw).is_none()||
++                   task_scripted_anim_at_origin_locked(self.f.p,dh,cf,duration,flags,0,0.28,0.35,scene.origin,scene.yaw).is_none(){
++                    self.end(dh,cf);return false
++                }
++            }
++        }else{
++            unsafe {
++                if entity_to_ref16_locked(self.m.p).is_none() || entity_to_ref16_locked(self.f.p).is_none(){return false}
++                self.moved=true;
++                set_entity_coords_locked(self.m.p,p,a);
++                set_entity_coords_locked(self.f.p,q,b);
++                if task_scripted_anim_locked(self.m.p,dh,cm,duration,flags,0,0.28,0.35).is_none() ||
++                   task_scripted_anim_locked(self.f.p,dh,cf,duration,flags,0,0.28,0.35).is_none() {
++                    self.end(dh,cf); return false
++                }
 +            }
 +        }
-+        sdk::log(&format!("Jason: both roles dispatched, booth {}, move {}, seat dz={:.2}, male z={:.3}, source_joh={}, duration_ms={}",self.seat+1,self.i+1,self.male_dz,p.z,mv.source_joh,mv.duration_ms));
++        sdk::log(&format!("Jason: both roles dispatched, booth {}, move {}, scene height adjustment={:.2}, male start z={:.3}, source_joh={}, duration_ms={}",self.seat+1,self.i+1,if mv.source_joh {self.joh_height}else{self.male_dz},self.scene.map(|s|s.male.z).unwrap_or(p.z),mv.source_joh,mv.duration_ms));
 +        true
 +    }
 +    pub fn finished(&self, elapsed:u64)->bool { let duration=LAP_DANCE_MOVES[self.i].duration_ms; duration!=0 && elapsed>=u64::from(duration)+350 }
@@ -956,10 +1116,11 @@
 +        if !self.moved {return}
 +        self.moved=false;
 +        let cm=joaat32(LAP_DANCE_MOVES[self.i].clip_male);
-+        for (actor,clip,anchor) in [(self.f,cf,aligned(self.i,self.seat,self.joh_spacing).0),(self.m,cm,male_anchor(self.seat,self.male_dz))] {
++        let (f,m)=self.scene.take().map(|s|(s.female,s.male)).unwrap_or((aligned(self.i,self.seat).0,male_anchor(self.seat,self.male_dz)));
++        for (actor,clip,anchor) in [(self.f,cf,f),(self.m,cm,m)] {
 +            if !actor.same(){continue}
 +            unsafe{stop_anim_task_locked(actor.p,dh,clip,0.30);}
-+            if actor.at(anchor,1.7) && local_player_ped()==Some(self.f.p) {
++            if actor.ready() && entity_world_pos(actor.p).is_some_and(|p|(p.x-anchor.x).hypot(p.y-anchor.y)<3.0&&(p.z-anchor.z).abs()<4.0) && local_player_ped()==Some(self.f.p) {
 +                unsafe{set_entity_coords_locked(actor.p,actor.origin,actor.yaw);}
 +            }
 +        }
@@ -969,7 +1130,7 @@
 +mod tests{
 +    use super::*;
 +    #[test] fn roles_match(){
-+        assert_eq!(LAP_DANCE_MOVES.len(),13);
++        assert_eq!(LAP_DANCE_MOVES.len(),25);
 +        let mut seen=std::collections::HashSet::new();
 +        for m in LAP_DANCE_MOVES {
 +            assert!(m.clip_female.ends_with("ped_00"));
@@ -993,7 +1154,7 @@
 +            let p=male_anchor(seat,-0.45);
 +            assert!((p.z-base.z+0.45).abs()<0.001);
 +            assert_eq!(p.x,base.x); assert_eq!(p.y,base.y);
-+            assert_eq!(aligned(0,seat,0.60).0.z,base.z+LAP_DANCE_MOVES[0].female_dz);
++            assert_eq!(aligned(0,seat).0.z,base.z+LAP_DANCE_MOVES[0].female_dz);
 +        }
 +    }
 +    #[test] fn joh_variants_keep_legacy_order_and_match_catalog_duration(){
@@ -1001,19 +1162,32 @@
 +        assert!(LAP_DANCE_MOVES[..legacy].iter().all(|m| !m.source_joh));
 +        let joh=&LAP_DANCE_MOVES[legacy..];
 +        assert!(joh.iter().all(|m| m.source_joh));
-+        assert_eq!(joh.iter().map(|m|m.duration_ms).collect::<Vec<_>>(), vec![0,6600,15967,0,13667,10267]);
++        assert_eq!(joh.iter().map(|m|m.duration_ms).collect::<Vec<_>>(), vec![0,6600,15967,0,13667,10267,13800,6700,18233,12333,9300,10633,13633,11300,10000,12567,10133,8833]);
 +    }
-+    #[test] fn joh_spacing_is_independent_of_legacy(){
-+        let a=aligned(0,0,0.4).0;
-+        let b=aligned(0,0,1.2).0;
-+        assert_eq!(a.x,b.x); assert_eq!(a.y,b.y); assert_eq!(a.z,b.z);
-+        let a=aligned(crate::catalog::LEGACY_PAIR_COUNT,0,0.4).0;
-+        let b=aligned(crate::catalog::LEGACY_PAIR_COUNT,0,1.2).0;
-+        assert!(((a.x-b.x).hypot(a.y-b.y)-0.8).abs()<0.001);
++    #[test] fn shared_origin_applies_relative_mover_once(){
++        let m=Vec3::new(0.1,-0.2,0.8);
++        let f=Vec3::new(0.1,0.4,0.9);
++        let scene=native_scene(0,5.62,6.12,m,f,0.0,0.0,0.0).unwrap();
++        assert!((scene.male.x-SEATS[0].0.x).abs()<0.001);
++        assert!((scene.male.y-SEATS[0].0.y).abs()<0.001);
++        assert!((scene.male.z-6.46).abs()<0.001);
++        assert!(((scene.female.x-scene.male.x).hypot(scene.female.y-scene.male.y)-0.6).abs()<0.001);
++        assert!((scene.female.z-scene.male.z-0.1).abs()<0.001);
++        let adjusted=native_scene(0,5.62,6.12,m,f,-0.2,0.0,0.0).unwrap();
++        assert!((adjusted.male.z-scene.male.z+0.2).abs()<0.001);
++        assert!((adjusted.female.z-scene.female.z+0.2).abs()<0.001);
++        let rotated=native_scene(0,5.62,6.12,m,f,0.0,1.0,2.0).unwrap();
++        assert!((rotated.yaw+1.0-rotated.male_yaw).abs()<0.001);
++        assert!((rotated.female_yaw-rotated.male_yaw-1.0).abs()<0.001);
++    }
++    #[test] fn bad_mover_rejected_before_dispatch(){
++        assert!(native_scene(0,5.62,6.12,Vec3::new(0.,0.,12.),Vec3::new(0.,0.,0.),0.,0.,0.).is_none());
++        assert!(native_scene(0,5.62,6.12,Vec3::new(f32::NAN,0.,0.),Vec3::new(0.,0.,0.),0.,0.,0.).is_none());
++        assert!(native_scene(0,5.62,6.12,Vec3::new(0.,0.,0.8),Vec3::new(3.,0.,0.8),0.,0.,0.).is_none());
 +    }
 +    #[test] fn booth_transforms(){
 +        for seat in 0..2 {for i in 0..LAP_DANCE_MOVES.len() {
-+            let (f,yaw)=aligned(i,seat,0.60);
++            let (f,yaw)=aligned(i,seat);
 +            assert!(near(f,SEATS[seat].0,0.8) && yaw.is_finite());
 +        }}
 +    }
@@ -1023,7 +1197,7 @@
  mod catalog;
  mod config;
  mod detour;
-@@ -21,7 +171,6 @@
+@@ -21,7 +270,6 @@
  mod wheel;
  
  use std::cell::Cell;
@@ -1031,7 +1205,7 @@
  use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
  use std::sync::{Mutex, OnceLock};
  use std::time::Instant;
-@@ -31,23 +180,18 @@
+@@ -31,23 +279,18 @@
  use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_A, VK_D, VK_S, VK_W};
  use windows_sys::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId};
  
@@ -1057,7 +1231,7 @@
  
  thread_local! {
      static IN_TICK: Cell<bool> = const { Cell::new(false) };
-@@ -150,383 +294,220 @@
+@@ -150,383 +393,220 @@
      looping: bool,
      requested_ms: u64,
      dict_requested: bool,
@@ -1642,7 +1816,7 @@
          }
      } else {
          unsafe { prompt::update_locked(false, "", false, "", false) };
-@@ -563,6 +544,19 @@
+@@ -563,6 +643,19 @@
                  IN_TICK.with(|c| c.set(false));
              }
          }
@@ -1662,7 +1836,7 @@
      }
  
      let orig = ORIG_UNLOCK.load(Ordering::Acquire);
-@@ -576,7 +570,7 @@
+@@ -576,7 +669,7 @@
  // Pause Menu -> Mod Settings -> "Lucia Emotes" Registration
  // ============================================================================
  
@@ -1671,7 +1845,7 @@
  
  extern "C" fn cb_enabled_get() -> bool {
      config::enabled()
-@@ -586,30 +580,6 @@
+@@ -586,30 +679,6 @@
      config::save();
  }
  
@@ -1702,7 +1876,7 @@
  extern "C" fn cb_move_cancel_get() -> bool {
      config::move_to_cancel()
  }
-@@ -618,77 +588,32 @@
+@@ -618,77 +687,32 @@
      config::save();
  }
  
@@ -1733,12 +1907,12 @@
 -    }
 -}
 -
-+extern "C" fn cb_joh_spacing_values(ctx:*mut std::ffi::c_void,push:sdk::CValuesPush) {
-+    for value in config::JOH_SPACINGS { let label=format!("{:.2} m", value); push(ctx,label.as_ptr(),label.len()); }
++extern "C" fn cb_joh_height_values(ctx:*mut std::ffi::c_void,push:sdk::CValuesPush) {
++    for value in config::JOH_HEIGHTS { let label=format!("{:+.2} m", value); push(ctx,label.as_ptr(),label.len()); }
 +}
-+extern "C" fn cb_joh_spacing_get()->usize {config::JOH_SPACING_IDX.load(Ordering::Acquire)}
-+extern "C" fn cb_joh_spacing_set(idx:usize){
-+    config::JOH_SPACING_IDX.store(idx.min(config::JOH_SPACINGS.len()-1),Ordering::Release);
++extern "C" fn cb_joh_height_get()->usize {config::JOH_HEIGHT_IDX.load(Ordering::Acquire)}
++extern "C" fn cb_joh_height_set(idx:usize){
++    config::JOH_HEIGHT_IDX.store(idx.min(config::JOH_HEIGHTS.len()-1),Ordering::Release);
 +    config::save();
 +}
  fn register_mod_settings() {
@@ -1795,19 +1969,19 @@
 -        cb_reload_set,
 -    );
 +    if !sdk::has_mod_settings_sdk() { return; }
-+    sdk::register_choice(GROUP, "briana_emotes.joh_spacing", "JOH dancer spacing", "Start distance for new JOH routines only; applies to next scene.", cb_joh_spacing_values, cb_joh_spacing_get, cb_joh_spacing_set);
-+    sdk::register_choice(GROUP, "briana_emotes.seat_height", "Jason seat height", "Vertical offset for Jason only; applies to next scene.", cb_seat_values, cb_seat_get, cb_seat_set);
++    sdk::register_choice(GROUP, "briana_emotes.joh_height", "JOH scene height", "Shared vertical adjustment for native JOH routines; applies next scene.", cb_joh_height_values, cb_joh_height_get, cb_joh_height_set);
++    sdk::register_choice(GROUP, "briana_emotes.seat_height", "Jason seat height", "Legacy paired routines only; applies to next scene.", cb_seat_values, cb_seat_get, cb_seat_set);
 +    sdk::register_switch(GROUP, "briana_emotes.enabled", "Enable Dance Tab", "Adds DANCE to the female protagonist radial wheel.", cb_enabled_get, cb_enabled_set);
 +    sdk::register_switch(GROUP, "briana_emotes.move_to_cancel", "Move to Cancel Dance", "Stop the dance on movement.", cb_move_cancel_get, cb_move_cancel_set);
  }
  
  // ============================================================================
-@@ -704,17 +629,18 @@
+@@ -704,17 +728,18 @@
      rva::BASE.store(base_addr, Ordering::Release);
      let has_sdk = sdk::init(tls_index);
      sdk::log(&format!(
 -        "lucia_emotes: v0.1.1 initializing (base={base_addr:#x}, tls_index={tls_index}, bbc_sdk={has_sdk}, data_dir={})",
-+        "briana_emotes: v0.2.3 recovery initializing (base={base_addr:#x}, tls_index={tls_index}, bbc_sdk={has_sdk}, data_dir={})",
++        "briana_emotes: v0.2.4 recovery initializing (base={base_addr:#x}, tls_index={tls_index}, bbc_sdk={has_sdk}, data_dir={})",
          sdk::data_dir().display()
      ));
  
@@ -1824,7 +1998,7 @@
  
      let mut placed = 0usize;
      match unsafe {
-@@ -728,20 +654,16 @@
+@@ -728,20 +753,16 @@
      } {
          Ok(mode) => {
              placed += 1;
@@ -1938,7 +2112,7 @@
  }
  
  pub unsafe fn does_anim_dict_exist_locked(dict_hash: u32) -> bool {
-@@ -752,3 +731,55 @@
+@@ -752,3 +731,227 @@
      };
      id != u32::MAX && read_safe::<u64>(base() + RVA_NATIVES_LOCK).is_some_and(|w| (w >> 32) as u32 == id)
  }
@@ -1994,6 +2168,178 @@
 +        }
 +    }
 +}
++
++// Native world-origin and probe APIs from VISF; guarded at paired dispatch.
++pub const RVA_CLIP_GET_INITIAL_TRANSFORM: usize = 0x0082_48E0;
++pub const ENTRY_CLIP_GET_INITIAL_TRANSFORM: &[u8] = &[0x56,0x57,0x53,0x48,0x83,0xEC,0x30,0xC5,0xF8,0x29];
++pub const ANIM_FLAG_OVERRIDE_PHYSICS:u64=1<<8;
++pub const ANIM_FLAG_EXTRACT_INITIAL_OFFSET:u64=1<<11;
++pub const ANIM_FLAG_USE_KINEMATIC_PHYSICS:u64=1<<15;
++pub const ANIM_FLAG_NOT_INTERRUPTABLE:u64=1<<3;
++pub const RVA_WORLD_PROBE_CTOR: usize = 0x051A_E520;
++pub const ENTRY_WORLD_PROBE_CTOR: &[u8] = &[0x56, 0x48, 0x83, 0xEC, 0x20, 0x48, 0x89, 0xCE];
++pub const RVA_WORLD_PROBE_GET: usize = 0x04FE_BB80;
++pub const ENTRY_WORLD_PROBE_GET: &[u8] = &[0x48, 0x8D, 0x81, 0xA0, 0x04, 0x00, 0x00, 0xC3];
++pub const RVA_WORLD_PROBE_SET_SE: usize = 0x051A_E4B0;
++pub const ENTRY_WORLD_PROBE_SET_SE: &[u8] = &[0xC4, 0xC1, 0x78, 0x28, 0x00, 0xC5, 0xF8, 0x28];
++pub const RVA_WORLD_PROBE_SET_RES: usize = 0x04F6_5500;
++pub const ENTRY_WORLD_PROBE_SET_RES: &[u8] = &[0x41, 0x81, 0xF8, 0xFE, 0xFF, 0x00, 0x00, 0xB8];
++pub const RVA_WORLD_PROBE_SUBMIT: usize = 0x0141_ABE0;
++pub const ENTRY_WORLD_PROBE_SUBMIT: &[u8] = &[0x48, 0x89, 0x91, 0x70, 0x04, 0x00, 0x00, 0x4C];
++/// Verified RAGE 9 `WorldProbe` include flags:
++/// - `0x4` (`FindGroundZ` `0x140FDBC34`): static world/map/interior geometry (floors, walls, stairs).
++/// - `0x2084` (`0x143468401`): map + objects/furniture/cover (floors, walls, beds, couches, tables).
++pub const WORLD_PROBE_FLAGS_MAP: u64 = 0x0004;
++pub const WORLD_PROBE_FLAGS_MAP_AND_PROPS: u64 = 0x2084;
++pub const WORLD_PROBE_TYPE_FLAGS: u64 = 0x0040_0000;
++
++
++pub unsafe fn clip_initial_mover_locked(clip_ptr: usize) -> Option<(Vec3,f32)> {
++    let b = base();
++    if b == 0 || !is_valid_ptr(clip_ptr) {
++        return None;
++    }
++    #[repr(C, align(16))]
++    struct Mat34V([f32; 16]);
++    let mut out = Mat34V([0.0; 16]);
++    let f: unsafe extern "win64" fn(*mut [f32; 16], usize, f32, u8) =
++        unsafe { std::mem::transmute(b + RVA_CLIP_GET_INITIAL_TRANSFORM) };
++    unsafe { f(&mut out.0, clip_ptr, 0.0, 1) };
++    let v = Vec3::new(out.0[12], out.0[13], out.0[14]);
++    if v.x.is_finite()
++        && v.y.is_finite()
++        && v.z.is_finite()
++        && v.x.abs() <= 25.0
++        && v.y.abs() <= 25.0
++        && v.z.abs() <= 25.0
++    {
++        let (x,y)=(out.0[0],out.0[1]);
++        if !x.is_finite()||!y.is_finite()||x.hypot(y)<0.1 { return None; }
++        Some((v,y.atan2(x)))
++    } else {
++        None
++    }
++}
++
++pub unsafe fn task_scripted_anim_at_origin_locked(
++    ped: usize,
++    dict_hash: u32,
++    clip_hash: u32,
++    duration_ms: i32,
++    flags1: u64,
++    flags2: u64,
++    blend_in_sec: f32,
++    blend_out_sec: f32,
++    origin_pos: Vec3,
++    origin_yaw_rad: f32,
++) -> Option<usize> {
++    let b = base();
++    if b == 0
++        || !is_valid_ptr(ped)
++        || dict_hash == 0
++        || clip_hash == 0
++        || !origin_pos.x.is_finite()
++        || !origin_pos.y.is_finite()
++        || !origin_pos.z.is_finite()
++        || !origin_yaw_rad.is_finite()
++    {
++        return None;
++    }
++    let clip_ptr = unsafe { get_anim_clip_locked(dict_hash, clip_hash) };
++    if !is_valid_ptr(clip_ptr) {
++        return None;
++    }
++    let ent_ref = unsafe { entity_to_ref16_locked(ped)? };
++    let mut params = ScriptedAnimParams { raw: [0u8; 0x90] };
++    unsafe {
++        let p = params.raw.as_mut_ptr();
++        std::ptr::write_unaligned(p.add(0x08) as *mut u32, dict_hash);
++        std::ptr::write_unaligned(p.add(0x0C) as *mut u32, clip_hash);
++        std::ptr::write_unaligned(p.add(0x10) as *mut f32, 0.0f32);
++        std::ptr::write_unaligned(p.add(0x14) as *mut f32, 1.0f32);
++        std::ptr::write_unaligned(p.add(0x18) as *mut f32, 1.0f32);
++        std::ptr::write_unaligned(p.add(0x1C) as *mut u32, 0u32);
++        std::ptr::write_unaligned(p.add(0x20) as *mut f32, blend_in_sec);
++        std::ptr::write_unaligned(p.add(0x24) as *mut f32, blend_out_sec);
++        std::ptr::write_unaligned(p.add(0x28) as *mut i32, duration_ms);
++        std::ptr::write_unaligned(p.add(0x38) as *mut u64, flags1);
++        std::ptr::write_unaligned(p.add(0x40) as *mut u64, flags2);
++        std::ptr::write_unaligned(p.add(0x50) as *mut f32, blend_out_sec);
++        // Native scene origin (`[rdi + 0x50..0x5B]` = `params.raw[0x58..0x63]`)
++        std::ptr::write_unaligned(p.add(0x58) as *mut f32, origin_pos.x);
++        std::ptr::write_unaligned(p.add(0x5C) as *mut f32, origin_pos.y);
++        std::ptr::write_unaligned(p.add(0x60) as *mut f32, origin_pos.z);
++        // Native scene orientation Euler DEGREES (`[rdi + 0x60..0x6B]` = `params.raw[0x68..0x73]`,
++        // live-verified to 0.04 deg across 7 pole clips: passing 2.157 produced +2.19 deg and 2.359 produced +2.38 deg).
++        std::ptr::write_unaligned(p.add(0x68) as *mut f32, 0.0f32);
++        std::ptr::write_unaligned(p.add(0x6C) as *mut f32, 0.0f32);
++        std::ptr::write_unaligned(p.add(0x70) as *mut f32, origin_yaw_rad.to_degrees());
++    }
++    let f: unsafe extern "win64" fn(*const EntityRef16, *const ScriptedAnimParams) =
++        unsafe { std::mem::transmute(b + RVA_TASK_SCRIPTED_ANIM) };
++    unsafe { f(&ent_ref, &params) };
++    Some(clip_ptr)
++}
++
++pub fn probe_world_ray(start: Vec3, end: Vec3, include_flags: u64) -> Option<Vec3> {
++    let b = base();
++    if b == 0
++        || !start.x.is_finite()
++        || !start.y.is_finite()
++        || !start.z.is_finite()
++        || !end.x.is_finite()
++        || !end.y.is_finite()
++        || !end.z.is_finite()
++    {
++        return None;
++    }
++    #[repr(C, align(16))]
++    struct ProbeDesc([u8; 0x520]);
++    #[repr(C, align(16))]
++    struct ProbeHit([u8; 0x40]);
++    #[repr(C, align(16))]
++    struct AlignedVec4([f32; 4]);
++
++    let mut desc = ProbeDesc([0u8; 0x520]);
++    let mut hit = ProbeHit([0u8; 0x40]);
++    let s4 = AlignedVec4([start.x, start.y, start.z, 0.0]);
++    let e4 = AlignedVec4([end.x, end.y, end.z, 0.0]);
++
++    let ctor: unsafe extern "win64" fn(*mut u8) = unsafe { std::mem::transmute(b + RVA_WORLD_PROBE_CTOR) };
++    let get_probe: unsafe extern "win64" fn(*mut u8) -> *mut u8 =
++        unsafe { std::mem::transmute(b + RVA_WORLD_PROBE_GET) };
++    let set_se: unsafe extern "win64" fn(*mut u8, *const AlignedVec4, *const AlignedVec4) =
++        unsafe { std::mem::transmute(b + RVA_WORLD_PROBE_SET_SE) };
++    let set_res: unsafe extern "win64" fn(*mut u8, *mut u8, u32, u32) =
++        unsafe { std::mem::transmute(b + RVA_WORLD_PROBE_SET_RES) };
++    let submit: unsafe extern "win64" fn(*mut u8, u64, u64, u64) -> i32 =
++        unsafe { std::mem::transmute(b + RVA_WORLD_PROBE_SUBMIT) };
++
++    unsafe {
++        // Exact `phIntersection` sentinel init verified at `0x144B9C0A7..0x144B9C0C0`:
++        // `[hit+0x00..0x20] = 0`, `[hit+0x20] = 0xFFFFFFFF_00000000`, `[hit+0x28] = 0xFFFF`.
++        std::ptr::write_unaligned(hit.0.as_mut_ptr().add(0x20) as *mut u64, 0xFFFF_FFFF_0000_0000u64);
++        std::ptr::write_unaligned(hit.0.as_mut_ptr().add(0x28) as *mut u16, 0xFFFFu16);
++
++        ctor(desc.0.as_mut_ptr());
++        let probe = get_probe(desc.0.as_mut_ptr());
++        set_se(probe, &s4, &e4);
++        set_res(probe, hit.0.as_mut_ptr(), 1, 0);
++        let hits = submit(desc.0.as_mut_ptr(), include_flags, WORLD_PROBE_TYPE_FLAGS, 0);
++        if hits == 0 {
++            return None;
++        }
++        let hx = std::ptr::read_unaligned(hit.0.as_ptr() as *const f32);
++        let hy = std::ptr::read_unaligned(hit.0.as_ptr().add(4) as *const f32);
++        let hz = std::ptr::read_unaligned(hit.0.as_ptr().add(8) as *const f32);
++        if hx.is_finite() && hy.is_finite() && hz.is_finite() {
++            Some(Vec3::new(hx, hy, hz))
++        } else {
++            None
++        }
++    }
++}
++
 --- a/mods/lucia-emotes/src/sdk.rs
 +++ b/mods/lucia-emotes/src/sdk.rs
 @@ -1,5 +1,5 @@
