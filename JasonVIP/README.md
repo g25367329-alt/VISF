@@ -7,3 +7,6 @@ The 20 earlier references remain available. Club Twerk Groove is now in Club Mix
 
 To roll back, exit and restore the old plugin. No change to bbc_mods.dll or salon_plus.dll is required.
 GPL-3.0-or-later. Based on fxceless/bbc-mods 0fb42c4b734c1c37f537e707c4c77f1c588618e5 (Lucia Emotes, intimacy strip_club and rva helpers). Source patch included. No game animation assets included.
+
+## 0.2.1 recovery
+The submitted 0.2.0 log confirmed wheel selection, but timed out before dispatch. Animation streaming now runs on native-lock releases independently of the wheel tick and tracks the requesting script handler. The movement cancel waits for successful dispatch and fresh input after neutral. Handler and streaming deadlines are separate. See logs/briana-dance.log for each stage. The game has not been tested with this recovery build.
