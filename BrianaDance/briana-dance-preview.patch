@@ -1,0 +1,1568 @@
+--- a/mods/lucia-emotes/Cargo.toml
++++ b/mods/lucia-emotes/Cargo.toml
+@@ -1,12 +1,12 @@
+ [package]
+-name = "lucia-emotes"
+-version = "0.1.1"
++name = "briana-dance"
++version = "0.1.0"
+ edition = "2024"
+ license = "GPL-3.0-or-later"
+-description = "Lucia Native Emote, Twerk & Seductive Pose Wheel (Native anim.rpf + Custom .panim Solo Poses, VODKA + LARP)"
++description = "Briana Dance Preview - native solo dance catalogue"
+ 
+ [lib]
+-name = "lucia_emotes"
++name = "briana_emotes"
+ crate-type = ["cdylib"]
+ 
+ [dependencies]
+--- a/mods/lucia-emotes/src/catalog.rs
++++ b/mods/lucia-emotes/src/catalog.rs
+@@ -3,7 +3,7 @@
+ //! Every native `(dict, clip)` entry below was verified directly against `anim.rpf` (`anim_names_clean.txt`
+ //! & live-tested `visf/mods/intimacy/src/escort.rs`).
+ //!
+-//! Custom `.panim` poses live in `mods\lucia_emotes\poses\*.panim` (with optional `poses.json` for
++//! Custom `.panim` poses live in `mods\briana_emotes\poses\*.panim` (with optional `poses.json` for
+ //! custom ordering & labels). Both 1-actor solo `.panim` files AND 2-actor VISF `.panim` files
+ //! (automatically extracting the female `fr1` `rig_kind == 1` actor) are supported!
+ 
+@@ -236,14 +236,14 @@
+                             seen.insert(entry.file.to_ascii_lowercase());
+                             out.push(pose);
+                         }
+-                        Err(e) => sdk::log(&format!("lucia_emotes: skip {}: {e}", entry.file)),
++                        Err(e) => sdk::log(&format!("briana_emotes: skip {}: {e}", entry.file)),
+                     }
+                 }
+             }
+         }
+     }
+ 
+-    // 2) Auto-discover any extra user-dropped `*.panim` files in `mods\lucia_emotes\poses\`.
++    // 2) Auto-discover any extra user-dropped `*.panim` files in `mods\briana_emotes\poses\`.
+     if let Ok(rd) = fs::read_dir(&dir) {
+         let mut extras: Vec<_> = rd
+             .flatten()
+@@ -273,7 +273,7 @@
+                         seen.insert(fname.to_ascii_lowercase());
+                         out.push(pose);
+                     }
+-                    Err(e) => sdk::log(&format!("lucia_emotes: skip drop-in {fname}: {e}")),
++                    Err(e) => sdk::log(&format!("briana_emotes: skip drop-in {fname}: {e}")),
+                 }
+             }
+         }
+@@ -284,7 +284,7 @@
+     if let Ok(mut guard) = lock.lock() {
+         *guard = out;
+     }
+-    sdk::log(&format!("lucia_emotes: loaded {count} custom solo .panim pose(s) from {}", dir.display()));
++    sdk::log(&format!("briana_emotes: loaded {count} custom solo .panim pose(s) from {}", dir.display()));
+     count
+ }
+ 
+@@ -348,461 +348,56 @@
+     pub kind: SlotKind,
+ }
+ 
+-// --- Slot 0: TWERK (18 verified native twerk clips, starting with proven live clips!) ---
+-const SLOT_TWERK: &[NativeClip] = &[
+-    NativeClip {
+-        label: "Front Squat Twerk",
+-        dict: "ambient@scenarios@prop@stripperpole@front@dance@twerk@dancer@female_a@average@base",
+-        clip: "base",
+-        looping: true,
+-    },
+-    NativeClip {
+-        label: "Stage Lean Twerk",
+-        dict: "ambient@scenarios@lean@stage@dance@twerk@female_a@average@base",
+-        clip: "base",
+-        looping: true,
+-    },
+-    NativeClip {
+-        label: "Standing Twerk",
+-        dict: "scripted@non_interactive_events@ped_twerk@showoff_twerk",
+-        clip: "1f_standing_loop_ped_00",
+-        looping: true,
+-    },
+-    NativeClip {
+-        label: "Hands-on-Ground Twerk",
+-        dict: "scripted@non_interactive_events@ped_twerk@showoff_twerk",
+-        clip: "1f_hands_on_ground_loop_ped_00",
+-        looping: true,
+-    },
+-    NativeClip {
+-        label: "Drop-Down Twerk",
+-        dict: "scripted@non_interactive_events@ped_twerk@showoff_twerk",
+-        clip: "1f_standing_to_hands_on_ground_ped_00",
+-        looping: true,
+-    },
+-    NativeClip {
+-        label: "Pop-Up Twerk",
+-        dict: "scripted@non_interactive_events@ped_twerk@showoff_twerk",
+-        clip: "1f_hands_on_ground_to_standing_ped_00",
+-        looping: true,
+-    },
+-    NativeClip {
+-        label: "Street Twerk (Style A)",
+-        dict: "ambient@scenarios@stand@dance@twerk@female_a@average@base",
+-        clip: "base",
+-        looping: true,
+-    },
+-    NativeClip {
+-        label: "Street Twerk (Style B)",
+-        dict: "ambient@scenarios@stand@dance@twerk@female_b@average@base",
+-        clip: "base",
+-        looping: true,
+-    },
+-    NativeClip {
+-        label: "Club Twerk Groove",
+-        dict: "scripted@non_interactive_events@ped_twerk@showoff_twerk_group",
+-        clip: "loop_1m_2f_ped_01",
+-        looping: true,
+-    },
+-    NativeClip {
+-        label: "Twerk Bounce 1",
+-        dict: "scripted@non_interactive_events@ped_twerk@showoff_twerk_group",
+-        clip: "action_1m_2f_01_ped_01",
+-        looping: true,
+-    },
+-    NativeClip {
+-        label: "Twerk Bounce 2",
+-        dict: "scripted@non_interactive_events@ped_twerk@showoff_twerk_group",
+-        clip: "action_1m_2f_02_ped_01",
+-        looping: true,
+-    },
+-    NativeClip {
+-        label: "Twerk Bounce 3",
+-        dict: "scripted@non_interactive_events@ped_twerk@showoff_twerk_group",
+-        clip: "action_1m_2f_03_ped_01",
+-        looping: true,
+-    },
+-    NativeClip {
+-        label: "Twerk Bounce 4",
+-        dict: "scripted@non_interactive_events@ped_twerk@showoff_twerk_group",
+-        clip: "action_1m_2f_04_ped_01",
+-        looping: true,
+-    },
+-    NativeClip {
+-        label: "Duo Showoff Twerk",
+-        dict: "scripted@non_interactive_events@ped_twerk@showoff_twerk_duo",
+-        clip: "action_1m1f_ped_01",
+-        looping: true,
+-    },
+-    NativeClip {
+-        label: "On-Back Floor Twerk",
+-        dict: "ambient@scenarios@prop@stripperpole@onback@dance@twerk@dancer@female_a@average@base",
+-        clip: "base",
+-        looping: true,
+-    },
+-    NativeClip {
+-        label: "Railing Lean Twerk",
+-        dict: "ambient@scenarios@lean@railing@dance@twerk@female_a@average@base",
+-        clip: "base",
+-        looping: true,
+-    },
+-    NativeClip {
+-        label: "Booth Lean Twerk",
+-        dict: "ambient@scenarios@lean@booth@dance@twerk@female_a@average@base",
+-        clip: "base",
+-        looping: true,
+-    },
+-    NativeClip {
+-        label: "Sexy Sway Lean",
+-        dict: "ambient@scenarios@lean@railing@front@dance@sexy@female_a@average@base",
+-        clip: "base",
+-        looping: true,
+-    },
+-];
+-
+-// --- Slot 1: SEDUCTIVE DANCE (13 verified hip-hop, latin & cage clips) ---
+-const SLOT_DANCE: &[NativeClip] = &[
+-    NativeClip {
+-        label: "Sexy Hip-Hop (Max)",
+-        dict: "ambient@scenarios@stand@dance@hiphop@sexy@max@female_a@average@base",
+-        clip: "base",
+-        looping: true,
+-    },
+-    NativeClip {
+-        label: "Sexy Hip-Hop (High)",
+-        dict: "ambient@scenarios@stand@dance@hiphop@sexy@high@female_a@average@base",
+-        clip: "base",
+-        looping: true,
+-    },
+-    NativeClip {
+-        label: "Sexy Hip-Hop (Med)",
+-        dict: "ambient@scenarios@stand@dance@hiphop@sexy@med@female_a@average@base",
+-        clip: "base",
+-        looping: true,
+-    },
+-    NativeClip {
+-        label: "Sexy Hip-Hop (Low)",
+-        dict: "ambient@scenarios@stand@dance@hiphop@sexy@low@female_a@average@base",
+-        clip: "base",
+-        looping: true,
+-    },
+-    NativeClip {
+-        label: "Sexy Latin (High)",
+-        dict: "ambient@scenarios@stand@dance@latin@sexy@high@female_a@average@base",
+-        clip: "base",
+-        looping: true,
+-    },
+-    NativeClip {
+-        label: "Sexy Latin (Hands Up)",
+-        dict: "ambient@scenarios@stand@dance@latin@sexy@handsinair@high@female_a@average@base",
+-        clip: "base",
+-        looping: true,
+-    },
+-    NativeClip {
+-        label: "Sexy Latin (Slow)",
+-        dict: "ambient@scenarios@stand@dance@latin@sexy@low@female_a@average@base",
+-        clip: "base",
+-        looping: true,
+-    },
+-    NativeClip {
+-        label: "Cage Dance Pose A",
+-        dict: "scripted@businesses@strip_club@delights@cage_dancers@dancer_a",
+-        clip: "pose_a_base_ped_00",
+-        looping: true,
+-    },
+-    NativeClip {
+-        label: "Cage Dance Sway A",
+-        dict: "scripted@businesses@strip_club@delights@cage_dancers@dancer_a",
+-        clip: "pose_a_idle_v1_ped_00",
+-        looping: true,
+-    },
+-    NativeClip {
+-        label: "Cage Dance Pose B",
+-        dict: "scripted@businesses@strip_club@delights@cage_dancers@dancer_a",
+-        clip: "pose_b_base_ped_00",
+-        looping: true,
+-    },
+-    NativeClip {
+-        label: "Cage Dance Sway B",
+-        dict: "scripted@businesses@strip_club@delights@cage_dancers@dancer_a",
+-        clip: "pose_b_idle_v1_ped_00",
+-        looping: true,
+-    },
+-    NativeClip {
+-        label: "Cage Dance Pose C",
+-        dict: "scripted@businesses@strip_club@delights@cage_dancers@dancer_a",
+-        clip: "pose_c_base_ped_00",
+-        looping: true,
+-    },
+-    NativeClip {
+-        label: "Cage Dance Pose D",
+-        dict: "scripted@businesses@strip_club@delights@cage_dancers@dancer_a",
+-        clip: "pose_d_base_ped_00",
+-        looping: true,
+-    },
+-];
+-
+-// --- Slot 2: STRIP & TEASE (17 verified private-dance, strip-tease & VIP clips) ---
+-const SLOT_TEASE: &[NativeClip] = &[
+-    NativeClip {
+-        label: "Front Grind Loop",
+-        dict: "scripted@non_interactive_events@club@delights@private_dance@dancer_private_dance",
+-        clip: "loop_front_1m_1f_ped_00",
+-        looping: true,
+-    },
+-    NativeClip {
+-        label: "Rear Grind Loop",
+-        dict: "scripted@non_interactive_events@club@delights@private_dance@dancer_private_dance",
+-        clip: "loop_rear_1m_1f_ped_00",
+-        looping: true,
+-    },
+-    NativeClip {
+-        label: "Top Grind Loop",
+-        dict: "scripted@non_interactive_events@club@delights@private_dance@dancer_private_dance",
+-        clip: "loop_top_1m_1f_ped_00",
+-        looping: true,
+-    },
+-    NativeClip {
+-        label: "Front Tease Flourish",
+-        dict: "scripted@non_interactive_events@club@delights@private_dance@dancer_private_dance",
+-        clip: "flourish_front_1_1m_1f_ped_00",
+-        looping: true,
+-    },
+-    NativeClip {
+-        label: "Rear Tease Flourish",
+-        dict: "scripted@non_interactive_events@club@delights@private_dance@dancer_private_dance",
+-        clip: "flourish_rear_1_1m_1f_ped_00",
+-        looping: true,
+-    },
+-    NativeClip {
+-        label: "Party Girl Groove 1",
+-        dict: "scripted@non_interactive_events@club@delights@private_dance@dancer_private_dance",
+-        clip: "party_girl_loop_01_ped_00",
+-        looping: true,
+-    },
+-    NativeClip {
+-        label: "Party Girl Groove 2",
+-        dict: "scripted@non_interactive_events@club@delights@private_dance@dancer_private_dance",
+-        clip: "party_girl_loop_02_ped_00",
+-        looping: true,
+-    },
+-    NativeClip {
+-        label: "Strip Tease A",
+-        dict: "scripted@businesses@strip_club@delights@cage_dancers@dancer_a",
+-        clip: "pose_a_top_down_ped_00",
+-        looping: true,
+-    },
+-    NativeClip {
+-        label: "Strip Tease B",
+-        dict: "scripted@businesses@strip_club@delights@cage_dancers@dancer_a",
+-        clip: "pose_b_top_down_ped_00",
+-        looping: true,
+-    },
+-    NativeClip {
+-        label: "Strip Tease C",
+-        dict: "scripted@businesses@strip_club@delights@cage_dancers@dancer_a",
+-        clip: "pose_c_top_down_ped_00",
+-        looping: true,
+-    },
+-    NativeClip {
+-        label: "Strip Tease D",
+-        dict: "scripted@businesses@strip_club@delights@cage_dancers@dancer_a",
+-        clip: "pose_d_top_down_ped_00",
+-        looping: true,
+-    },
+-    NativeClip {
+-        label: "VIP Top-Off Tease",
+-        dict: "scripted@businesses@strip_club@joh@club_joh_vip_pole_dancer@pose_x",
+-        clip: "top_off_pose_x_ped_00",
+-        looping: true,
+-    },
+-    NativeClip {
+-        label: "VIP Pose X Base",
+-        dict: "scripted@businesses@strip_club@joh@club_joh_vip_pole_dancer@pose_x",
+-        clip: "pose_x_base_ped_00",
+-        looping: true,
+-    },
+-    NativeClip {
+-        label: "VIP Flourish 1",
+-        dict: "scripted@businesses@strip_club@joh@club_joh_vip_pole_dancer@pose_x",
+-        clip: "pose_x_flourish_01_ped_00",
+-        looping: true,
+-    },
+-    NativeClip {
+-        label: "VIP Flourish 2",
+-        dict: "scripted@businesses@strip_club@joh@club_joh_vip_pole_dancer@pose_x",
+-        clip: "pose_x_flourish_02_ped_00",
+-        looping: true,
+-    },
+-    NativeClip {
+-        label: "VIP Showoff 1",
+-        dict: "scripted@businesses@strip_club@joh@club_joh_vip_pole_dancer@pose_x",
+-        clip: "pose_x_no_contact_01_ped_00",
+-        looping: true,
+-    },
+-    NativeClip {
+-        label: "VIP Showoff 2",
+-        dict: "scripted@businesses@strip_club@joh@club_joh_vip_pole_dancer@pose_x",
+-        clip: "pose_x_no_contact_02_ped_00",
+-        looping: true,
+-    },
+-];
+-
+-// --- Slot 3: FLOOR & LOUNGE (8 verified floor-dancer, sunbathe & yoga poses) ---
+-const SLOT_FLOOR: &[NativeClip] = &[
+-    NativeClip {
+-        label: "Floor Pose G",
+-        dict: "scripted@non_interactive_events@club@floor_dancer@pose_h_and_g",
+-        clip: "pose_g_base_ped_00",
+-        looping: true,
+-    },
+-    NativeClip {
+-        label: "Floor Pose G Tease",
+-        dict: "scripted@non_interactive_events@club@floor_dancer@pose_h_and_g",
+-        clip: "pose_g_react_ped_00",
+-        looping: true,
+-    },
+-    NativeClip {
+-        label: "Floor Pose H",
+-        dict: "scripted@non_interactive_events@club@floor_dancer@pose_h_and_g",
+-        clip: "pose_h_base_ped_00",
+-        looping: true,
+-    },
+-    NativeClip {
+-        label: "Floor Pose H Tease",
+-        dict: "scripted@non_interactive_events@club@floor_dancer@pose_h_and_g",
+-        clip: "pose_h_react_ped_00",
+-        looping: true,
+-    },
+-    NativeClip {
+-        label: "High Floor Tease",
+-        dict: "scripted@non_interactive_events@club@floor_dancer@pose_h_and_g",
+-        clip: "pose_f_high_react_ped_00",
+-        looping: true,
+-    },
+-    NativeClip {
+-        label: "Sunbathe (Face-Down)",
+-        dict: "ambient@scenarios@lying@ground@sunbathe@facedown@female_a@average@base",
+-        clip: "base",
+-        looping: true,
+-    },
+-    NativeClip {
+-        label: "Sunbathe (Face-Up)",
+-        dict: "ambient@scenarios@lying@ground@sunbathe@faceup@female_a@average@base",
+-        clip: "base",
+-        looping: true,
+-    },
+-    NativeClip {
+-        label: "Ground Yoga Pose",
+-        dict: "ambient@scenarios@sit@ground@yoga@female_a@average@base",
+-        clip: "base",
+-        looping: true,
+-    },
+-];
+-
+-// --- Slot 4: FLIRT & MODEL (15 verified selfie, dancer-stance & club poses) ---
+-const SLOT_FLIRT: &[NativeClip] = &[
+-    NativeClip {
+-        label: "Flirty Gaze",
+-        dict: "ambient@iteminteraction@cellphone@rh@portrait@camera@selfie@poses@storyped@female",
+-        clip: "lucia_buddy_gaze_lucia",
+-        looping: true,
+-    },
+-    NativeClip {
+-        label: "Sultry Gaze",
+-        dict: "ambient@iteminteraction@cellphone@rh@portrait@camera@selfie@poses@storyped@female",
+-        clip: "lucia_buddy_gaze_var_lucia",
+-        looping: true,
+-    },
+-    NativeClip {
+-        label: "Blow Kiss Pose",
+-        dict: "ambient@iteminteraction@cellphone@rh@portrait@camera@selfie@poses@storyped@female",
+-        clip: "lucia_buddy_kiss_var_lucia",
+-        looping: true,
+-    },
+-    NativeClip {
+-        label: "Model Stance",
+-        dict: "ambient@iteminteraction@cellphone@rh@portrait@camera@selfie@poses@storyped@female",
+-        clip: "lucia_buddy_base_var_lucia",
+-        looping: true,
+-    },
+-    NativeClip {
+-        label: "Confident Stare",
+-        dict: "ambient@iteminteraction@cellphone@rh@portrait@camera@selfie@poses@storyped@female",
+-        clip: "lucia_buddy_staredown_lucia",
+-        looping: true,
+-    },
+-    NativeClip {
+-        label: "Dancer Stance Loop",
+-        dict: "scripted@non_interactive_events@club@dancers_hangout@stand",
+-        clip: "stand_loop_ped_00",
+-        looping: true,
+-    },
+-    NativeClip {
+-        label: "Seductive Idle 1",
+-        dict: "scripted@non_interactive_events@club@dancers_hangout@stand",
+-        clip: "stand_idle_01_ped_00",
+-        looping: true,
+-    },
+-    NativeClip {
+-        label: "Seductive Idle 2",
+-        dict: "scripted@non_interactive_events@club@dancers_hangout@stand",
+-        clip: "stand_idle_02_ped_00",
+-        looping: true,
+-    },
+-    NativeClip {
+-        label: "Seductive Idle 3",
+-        dict: "scripted@non_interactive_events@club@dancers_hangout@stand",
+-        clip: "stand_idle_03_ped_00",
+-        looping: true,
+-    },
+-    NativeClip {
+-        label: "Seductive Idle 4",
+-        dict: "scripted@non_interactive_events@club@dancers_hangout@stand",
+-        clip: "stand_idle_04_ped_00",
+-        looping: true,
+-    },
+-    NativeClip {
+-        label: "Club Pose High L",
+-        dict: "scripted@non_interactive_events@club@delights@dance_interactions@high",
+-        clip: "base_high_left_ped_00",
+-        looping: true,
+-    },
+-    NativeClip {
+-        label: "Club Action High L",
+-        dict: "scripted@non_interactive_events@club@delights@dance_interactions@high",
+-        clip: "action_high_left_ped_00",
+-        looping: true,
+-    },
+-    NativeClip {
+-        label: "Club Pose High R",
+-        dict: "scripted@non_interactive_events@club@delights@dance_interactions@high",
+-        clip: "base_high_right_ped_00",
+-        looping: true,
+-    },
+-    NativeClip {
+-        label: "Club Pose Low L",
+-        dict: "scripted@non_interactive_events@club@delights@dance_interactions@low",
+-        clip: "base_low_left_ped_00",
+-        looping: true,
+-    },
+-    NativeClip {
+-        label: "Club Action Low R",
+-        dict: "scripted@non_interactive_events@club@delights@dance_interactions@low",
+-        clip: "action_low_right_ped_00",
+-        looping: true,
+-    },
++const DANCE_0: &[NativeClip] = &[
++    NativeClip { label: "Standing Twerk", dict: "scripted@non_interactive_events@ped_twerk@showoff_twerk", clip: "1f_standing_loop_ped_00", looping: true },
++    NativeClip { label: "Street Twerk (Style A)", dict: "ambient@scenarios@stand@dance@twerk@female_a@average@base", clip: "base", looping: true },
++    NativeClip { label: "Street Twerk (Style B)", dict: "ambient@scenarios@stand@dance@twerk@female_b@average@base", clip: "base", looping: true },
++];
++
++const DANCE_1: &[NativeClip] = &[
++    NativeClip { label: "Hands-on-Ground Twerk", dict: "scripted@non_interactive_events@ped_twerk@showoff_twerk", clip: "1f_hands_on_ground_loop_ped_00", looping: true },
++];
++
++const DANCE_2: &[NativeClip] = &[
++    NativeClip { label: "Sexy Hip-Hop (Max)", dict: "ambient@scenarios@stand@dance@hiphop@sexy@max@female_a@average@base", clip: "base", looping: true },
++    NativeClip { label: "Sexy Hip-Hop (High)", dict: "ambient@scenarios@stand@dance@hiphop@sexy@high@female_a@average@base", clip: "base", looping: true },
++    NativeClip { label: "Sexy Hip-Hop (Med)", dict: "ambient@scenarios@stand@dance@hiphop@sexy@med@female_a@average@base", clip: "base", looping: true },
++    NativeClip { label: "Sexy Hip-Hop (Low)", dict: "ambient@scenarios@stand@dance@hiphop@sexy@low@female_a@average@base", clip: "base", looping: true },
++];
++
++const DANCE_3: &[NativeClip] = &[
++    NativeClip { label: "Sexy Latin (High)", dict: "ambient@scenarios@stand@dance@latin@sexy@high@female_a@average@base", clip: "base", looping: true },
++    NativeClip { label: "Sexy Latin (Hands Up)", dict: "ambient@scenarios@stand@dance@latin@sexy@handsinair@high@female_a@average@base", clip: "base", looping: true },
++    NativeClip { label: "Sexy Latin (Slow)", dict: "ambient@scenarios@stand@dance@latin@sexy@low@female_a@average@base", clip: "base", looping: true },
++];
++
++const DANCE_4: &[NativeClip] = &[
++    NativeClip { label: "Front Squat Twerk", dict: "ambient@scenarios@prop@stripperpole@front@dance@twerk@dancer@female_a@average@base", clip: "base", looping: true },
++    NativeClip { label: "Stage Lean Twerk", dict: "ambient@scenarios@lean@stage@dance@twerk@female_a@average@base", clip: "base", looping: true },
++    NativeClip { label: "On-Back Floor Twerk", dict: "ambient@scenarios@prop@stripperpole@onback@dance@twerk@dancer@female_a@average@base", clip: "base", looping: true },
++    NativeClip { label: "Railing Lean Twerk", dict: "ambient@scenarios@lean@railing@dance@twerk@female_a@average@base", clip: "base", looping: true },
++    NativeClip { label: "Booth Lean Twerk", dict: "ambient@scenarios@lean@booth@dance@twerk@female_a@average@base", clip: "base", looping: true },
++];
++
++const DANCE_5: &[NativeClip] = &[
++    NativeClip { label: "Sexy Sway Lean", dict: "ambient@scenarios@lean@railing@front@dance@sexy@female_a@average@base", clip: "base", looping: true },
++    NativeClip { label: "Cage Dance Sway A", dict: "scripted@businesses@strip_club@delights@cage_dancers@dancer_a", clip: "pose_a_idle_v1_ped_00", looping: true },
++    NativeClip { label: "Cage Dance Sway B", dict: "scripted@businesses@strip_club@delights@cage_dancers@dancer_a", clip: "pose_b_idle_v1_ped_00", looping: true },
++];
++
++const DANCE_6: &[NativeClip] = &[
++    NativeClip { label: "Club Twerk Groove", dict: "scripted@non_interactive_events@ped_twerk@showoff_twerk_group", clip: "loop_1m_2f_ped_01", looping: true },
+ ];
+ 
+ pub const WHEEL_SLOTS: [WheelSlotDef; 8] = [
+-    WheelSlotDef { category: "Twerk", icon: IconKind::Twerk, kind: SlotKind::Native(SLOT_TWERK) },
+-    WheelSlotDef { category: "Seductive Dance", icon: IconKind::Dance, kind: SlotKind::Native(SLOT_DANCE) },
+-    WheelSlotDef { category: "Strip & Tease", icon: IconKind::Tease, kind: SlotKind::Native(SLOT_TEASE) },
+-    WheelSlotDef { category: "Floor & Lounge", icon: IconKind::Floor, kind: SlotKind::Native(SLOT_FLOOR) },
+-    WheelSlotDef { category: "Flirt & Model", icon: IconKind::Flirt, kind: SlotKind::Native(SLOT_FLIRT) },
+-    WheelSlotDef { category: "Custom Poses", icon: IconKind::Custom, kind: SlotKind::CustomPanim },
+-    WheelSlotDef { category: "Facial Mood", icon: IconKind::Mood, kind: SlotKind::CycleMood },
+-    WheelSlotDef { category: "Stop Emote", icon: IconKind::Stop, kind: SlotKind::StopEmote },
++    WheelSlotDef { category: "Twerk", icon: IconKind::Twerk, kind: SlotKind::Native(DANCE_0) },
++    WheelSlotDef { category: "Ground Twerk", icon: IconKind::Floor, kind: SlotKind::Native(DANCE_1) },
++    WheelSlotDef { category: "Hip-Hop", icon: IconKind::Dance, kind: SlotKind::Native(DANCE_2) },
++    WheelSlotDef { category: "Latin", icon: IconKind::Dance, kind: SlotKind::Native(DANCE_3) },
++    WheelSlotDef { category: "Stage Twerk (Experimental)", icon: IconKind::Twerk, kind: SlotKind::Native(DANCE_4) },
++    WheelSlotDef { category: "Club Sway (Experimental)", icon: IconKind::Dance, kind: SlotKind::Native(DANCE_5) },
++    WheelSlotDef { category: "Group Twerk (Experimental)", icon: IconKind::Twerk, kind: SlotKind::Native(DANCE_6) },
++    WheelSlotDef { category: "Stop Dance", icon: IconKind::Stop, kind: SlotKind::StopEmote },
+ ];
+ 
+ pub fn variant_count(slot: usize) -> usize {
+@@ -833,38 +428,37 @@
+ #[cfg(test)]
+ mod tests {
+     use super::*;
+-
+     #[test]
+-    fn all_native_slots_have_valid_hashes() {
+-        let mut total_clips = 0usize;
+-        for slot in &WHEEL_SLOTS {
++    fn catalog_has_exact_unique_native_references() {
++        let mut clips_seen = HashSet::new();
++        let mut total = 0;
++        for (i, slot) in WHEEL_SLOTS.iter().enumerate() {
+             if let SlotKind::Native(clips) = slot.kind {
+-                assert!(!clips.is_empty(), "empty native slot {}", slot.category);
++                assert!(!clips.is_empty());
++                assert_eq!(variant_count(i), clips.len());
++                for (j, c) in clips.iter().enumerate() {
++                    assert!(clips_seen.insert((c.dict, c.clip)));
++                    assert_ne!(c.dict_hash(), 0);
++                    assert_ne!(c.clip_hash(), 0);
++                    assert!(c.looping);
++                    assert_eq!(variant_label(i, j), c.label);
++                    total += 1;
++                }
++            }
++        }
++        assert_eq!(total, 20);
++        assert!(matches!(WHEEL_SLOTS[7].kind, SlotKind::StopEmote));
++    }
++    #[test]
++    fn free_roam_categories_do_not_reference_props_or_group_roles() {
++        for slot in &WHEEL_SLOTS[..4] {
++            if let SlotKind::Native(clips) = slot.kind {
+                 for c in clips {
+-                    assert_ne!(c.dict_hash(), 0, "zero dict hash for {}", c.label);
+-                    assert_ne!(c.clip_hash(), 0, "zero clip hash for {}", c.label);
+-                    total_clips += 1;
+-                }
+-            }
+-        }
+-        assert!(total_clips >= 70, "expected >= 70 native clips, got {total_clips}");
+-    }
+-
+-    #[test]
+-    fn parses_compiled_solo_panim_files() {
+-        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("poses");
+-        let mut parsed = 0usize;
+-        for entry in fs::read_dir(&dir).expect("poses dir") {
+-            let p = entry.unwrap().path();
+-            if p.extension().and_then(|s| s.to_str()) == Some("panim") {
+-                let bytes = fs::read(&p).unwrap();
+-                let pose = parse_solo_panim(&bytes, "test".into(), "test.panim".into()).expect("valid panim");
+-                assert_eq!(pose.actor.rig_kind, 1);
+-                assert!(pose.frame_count >= 1);
+-                assert!(pose.actor.tracks.len() >= 30);
+-                parsed += 1;
+-            }
+-        }
+-        assert_eq!(parsed, 12, "expected 12 compiled starter solo .panim poses");
+-    }
+-}
++                    assert!(!c.dict.contains("@prop@"));
++                    assert!(!c.dict.contains("_group"));
++                    assert!(!c.dict.contains("_duo"));
++                }
++            }
++        }
++    }
++}
+--- a/mods/lucia-emotes/src/config.rs
++++ b/mods/lucia-emotes/src/config.rs
+@@ -1,4 +1,4 @@
+-//! Persistent user configuration (`mods\lucia_emotes\config.json`) + Pause Menu > Mod Settings state.
++//! Persistent user configuration (`mods\briana_emotes\config.json`) + Pause Menu > Mod Settings state.
+ 
+ use std::fs;
+ use std::path::PathBuf;
+--- a/mods/lucia-emotes/src/lib.rs
++++ b/mods/lucia-emotes/src/lib.rs
+@@ -1,4 +1,4 @@
+-//! Lucia Native Emote, Twerk & Seductive Pose Wheel (`mods\lucia_emotes.dll`).
++//! Lucia Native Emote, Twerk & Seductive Pose Wheel (`mods\briana_emotes.dll`).
+ //!
+ //! Universal VODKA + LARP plugin DLL exporting `bbc_mod_init(base, tls_index)`.
+ //! Works strictly for **Lucia & Female Character Swaps** (Mandy, Vicki, etc. — never Jason),
+@@ -21,7 +21,6 @@
+ mod wheel;
+ 
+ use std::cell::Cell;
+-use std::ffi::c_void;
+ use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
+ use std::sync::{Mutex, OnceLock};
+ use std::time::Instant;
+@@ -31,23 +30,18 @@
+ use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_A, VK_D, VK_S, VK_W};
+ use windows_sys::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId};
+ 
+-use crate::catalog::{NativeClip, SlotKind, WHEEL_SLOTS};
+-use crate::face::FaceMood;
++use crate::catalog::{SlotKind, WHEEL_SLOTS};
+ use crate::rva::{
+-    ENTRY_UNLOCK, RVA_NATIVES_LOCK, RVA_UNLOCK, base, clear_ped_tasks_immediately_real_locked,
+-    clear_ped_tasks_real_locked, does_anim_dict_exist_locked, entity_skeleton, entity_world_pos,
+-    entity_yaw, freeze_entity_locked, get_anim_clip_locked, has_anim_dict_loaded_locked,
++    ENTRY_UNLOCK, RVA_NATIVES_LOCK, RVA_UNLOCK, base, does_anim_dict_exist_locked, get_anim_clip_locked, has_anim_dict_loaded_locked,
+     has_current_script_handler_locked, is_blocking_ui_open, is_ped_dead_or_dying, is_ped_live,
+     is_playable_female_ped, local_player_ped, ped_current_vehicle, request_anim_dict_locked,
+     stop_anim_task_locked, task_scripted_anim_locked,
+ };
+-use crate::sdk::CValuesPush;
+ 
+ static START_TIME: OnceLock<Instant> = OnceLock::new();
+ static INITIALIZED: AtomicBool = AtomicBool::new(false);
+ static ORIG_UNLOCK: AtomicUsize = AtomicUsize::new(0);
+ static LAST_TICK_MS: AtomicU64 = AtomicU64::new(0);
+-static LAST_CLOCK_MS: AtomicU64 = AtomicU64::new(0);
+ 
+ thread_local! {
+     static IN_TICK: Cell<bool> = const { Cell::new(false) };
+@@ -150,383 +144,117 @@
+     looping: bool,
+     requested_ms: u64,
+     dict_requested: bool,
+-    attempts_left: usize,
+-}
+-
+-enum ActiveEmote {
+-    None,
+-    Native {
+-        slot: usize,
+-        var_idx: usize,
+-        label: String,
+-        started_ms: u64,
+-        active_clip: Option<(u32, u32)>,
+-        pending: Option<PendingNativeReq>,
+-    },
+-    SoloPanim {
+-        slot: usize,
+-        var_idx: usize,
+-        label: String,
+-        started_ms: u64,
+-        ped: usize,
+-    },
+-}
+-
+-static ACTIVE_EMOTE: Mutex<ActiveEmote> = Mutex::new(ActiveEmote::None);
++}
++
++struct ActiveDance {
++    slot: usize,
++    ped: usize,
++    started_ms: u64,
++    request: PendingNativeReq,
++    dispatched: bool,
++}
++
++static ACTIVE_EMOTE: Mutex<Option<ActiveDance>> = Mutex::new(None);
+ 
+ pub fn is_slot_currently_playing(slot: usize) -> bool {
+-    let Ok(g) = ACTIVE_EMOTE.lock() else {
+-        return false;
++    ACTIVE_EMOTE.lock().ok().and_then(|g| g.as_ref().map(|d| d.slot == slot && d.dispatched)).unwrap_or(false)
++}
++
++unsafe fn stop_active_emote_locked(ped: Option<usize>) {
++    let prev = ACTIVE_EMOTE.lock().ok().and_then(|mut g| g.take());
++    if let Some(d) = prev {
++        if d.dispatched && ped == Some(d.ped) && is_playable_female_ped(d.ped) {
++            unsafe { stop_anim_task_locked(d.ped, d.request.dict_hash, d.request.clip_hash, 0.30) };
++        }
++        if d.request.dict_requested {
++            unsafe { rva::remove_anim_dict_locked(d.request.dict_hash) };
++        }
++        sdk::log(&format!("briana_emotes: ended '{}'", d.request.label));
++    }
++}
++
++unsafe fn start_pick_locked(ped: usize, slot: usize, var_idx: usize, now: u64) {
++    unsafe { stop_active_emote_locked(Some(ped)) };
++    if let SlotKind::Native(clips) = WHEEL_SLOTS[slot % 8].kind {
++        let clip = clips[var_idx % clips.len()];
++        if let Ok(mut g) = ACTIVE_EMOTE.lock() {
++            *g = Some(ActiveDance { slot, ped, started_ms: now, dispatched: false,
++                request: PendingNativeReq { dict_hash: clip.dict_hash(), clip_hash: clip.clip_hash(),
++                    dict_name: clip.dict, clip_name: clip.clip, label: clip.label, looping: clip.looping,
++                    requested_ms: now, dict_requested: false } });
++        }
++        sdk::log(&format!("briana_emotes: selected '{}' ({} / {})", clip.label, clip.dict, clip.clip));
++    }
++}
++
++unsafe fn pump_native_stream_locked(ped: usize, now: u64) {
++    let Ok(mut g) = ACTIVE_EMOTE.lock() else { return; };
++    let Some(d) = g.as_mut() else { return; };
++    if d.dispatched || d.ped != ped { return; }
++    let req = &mut d.request;
++    let failure = if now.saturating_sub(req.requested_ms) >= 3000 {
++        Some("stream or script-handler timeout")
++    } else if !unsafe { has_current_script_handler_locked() } { return; }
++    else if !req.dict_requested {
++        if !unsafe { does_anim_dict_exist_locked(req.dict_hash) } {
++            Some("dictionary missing")
++        } else {
++            unsafe { request_anim_dict_locked(req.dict_hash) };
++            req.dict_requested = true;
++            return;
++        }
++    } else if !unsafe { has_anim_dict_loaded_locked(req.dict_hash) } { return; }
++    else if unsafe { get_anim_clip_locked(req.dict_hash, req.clip_hash) } == 0 { Some("clip missing") }
++    else {
++        let flags = if req.looping { 1u64 } else { 0u64 };
++        if unsafe { task_scripted_anim_locked(ped, req.dict_hash, req.clip_hash, -1, flags, 0, 0.25, 0.30) }.is_some() {
++            d.dispatched = true;
++            d.started_ms = now;
++            sdk::log(&format!("briana_emotes: dispatched '{}' (visual playback unverified)", req.label));
++            return;
++        }
++        Some("native dispatch rejected")
+     };
+-    match *g {
+-        ActiveEmote::Native { slot: s, .. } | ActiveEmote::SoloPanim { slot: s, .. } => s == slot,
+-        ActiveEmote::None => false,
+-    }
+-}
+-
+-unsafe fn stop_active_emote_locked(ped: Option<usize>) {
+-    let prev = {
+-        let Ok(mut g) = ACTIVE_EMOTE.lock() else {
+-            return;
+-        };
+-        std::mem::replace(&mut *g, ActiveEmote::None)
+-    };
+-    face::set_active(false, 0);
+-    match prev {
+-        ActiveEmote::None => {}
+-        ActiveEmote::Native { active_clip, label, .. } => {
+-            if let Some(p) = ped.filter(|&p| is_ped_live(p)) {
+-                if let Some((dh, ch)) = active_clip {
+-                    unsafe { stop_anim_task_locked(p, dh, ch, 0.30) };
+-                }
+-                unsafe { clear_ped_tasks_real_locked(p) };
+-            }
+-            sdk::log(&format!("lucia_emotes: stopped native emote '{label}'"));
+-        }
+-        ActiveEmote::SoloPanim { ped: locked_ped, label, .. } => {
+-            panim_driver::stop();
+-            let p = if is_ped_live(locked_ped) {
+-                Some(locked_ped)
+-            } else {
+-                ped.filter(|&p| is_ped_live(p))
+-            };
+-            if let Some(p) = p {
+-                unsafe {
+-                    freeze_entity_locked(p, false);
+-                    clear_ped_tasks_immediately_real_locked(p, true);
+-                }
+-            }
+-            sdk::log(&format!("lucia_emotes: stopped solo .panim pose '{label}'"));
+-        }
+-    }
+-}
+-
+-unsafe fn start_pick_locked(ped: usize, slot: usize, var_idx: usize, now: u64) {
+-    let def = WHEEL_SLOTS[slot % 8];
+-    match def.kind {
+-        SlotKind::StopEmote => {
+-            unsafe { stop_active_emote_locked(Some(ped)) };
+-        }
+-        SlotKind::CycleMood => {
+-            let m = FaceMood::from_usize(var_idx);
+-            face::set_mood(m);
+-            config::DEFAULT_MOOD_IDX.store(m as usize, Ordering::Release);
+-            config::save();
+-            sdk::log(&format!("lucia_emotes: facial mood set to '{}'", m.label()));
+-        }
+-        SlotKind::Native(clips) => {
+-            if clips.is_empty() {
+-                return;
+-            }
+-            let idx = var_idx % clips.len();
+-            let clip = clips[idx];
+-            // Cleanly stop any solo `.panim` first (unfreezing Lucia!) before dispatching native clip.
+-            if panim_driver::is_active() {
+-                unsafe { stop_active_emote_locked(Some(ped)) };
+-            } else {
+-                // Stop previous native clip softly if different.
+-                if let Ok(g) = ACTIVE_EMOTE.lock() {
+-                    if let ActiveEmote::Native { active_clip: Some((dh, ch)), .. } = *g {
+-                        unsafe { stop_anim_task_locked(ped, dh, ch, 0.25) };
+-                    }
+-                }
+-            }
+-            if let Some(skel) = entity_skeleton(ped) {
+-                face::set_active(true, skel);
+-            }
+-            if let Ok(mut g) = ACTIVE_EMOTE.lock() {
+-                *g = ActiveEmote::Native {
+-                    slot,
+-                    var_idx: idx,
+-                    label: clip.label.to_string(),
+-                    started_ms: now,
+-                    active_clip: None,
+-                    pending: Some(PendingNativeReq {
+-                        dict_hash: clip.dict_hash(),
+-                        clip_hash: clip.clip_hash(),
+-                        dict_name: clip.dict,
+-                        clip_name: clip.clip,
+-                        label: clip.label,
+-                        looping: clip.looping,
+-                        requested_ms: now,
+-                        dict_requested: false,
+-                        attempts_left: clips.len(),
+-                    }),
+-                };
+-            }
+-            sdk::log(&format!(
+-                "lucia_emotes: queued native emote '{}' ({} / {})",
+-                clip.label, clip.dict, clip.clip
+-            ));
+-        }
+-        SlotKind::CustomPanim => {
+-            let n = catalog::custom_pose_count();
+-            if n == 0 {
+-                sdk::log("lucia_emotes: no custom .panim poses found in mods\\lucia_emotes\\poses\\");
+-                return;
+-            }
+-            let idx = var_idx % n;
+-            let Some(pose) = catalog::custom_pose_clone(idx) else {
+-                return;
+-            };
+-            let was_panim = panim_driver::is_active();
+-            if !was_panim {
+-                unsafe { stop_active_emote_locked(Some(ped)) };
+-                unsafe { clear_ped_tasks_immediately_real_locked(ped, true) };
+-            }
+-            let Some(pos) = entity_world_pos(ped) else {
+-                return;
+-            };
+-            let yaw = entity_yaw(ped);
+-            if !was_panim {
+-                unsafe { freeze_entity_locked(ped, true) };
+-            }
+-            if panim_driver::start_pose(ped, pos, yaw, &pose, was_panim) {
+-                if let Some(skel) = entity_skeleton(ped) {
+-                    face::set_active(true, skel);
+-                }
+-                if let Ok(mut g) = ACTIVE_EMOTE.lock() {
+-                    *g = ActiveEmote::SoloPanim {
+-                        slot,
+-                        var_idx: idx,
+-                        label: pose.label.clone(),
+-                        started_ms: now,
+-                        ped,
+-                    };
+-                }
+-                sdk::log(&format!(
+-                    "lucia_emotes: playing solo .panim pose '{}' ({}, {} frames @ {:.1} fps, anchor=({:.2}, {:.2}, {:.2}), yaw={:.2})",
+-                    pose.label, pose.file_name, pose.frame_count, pose.fps, pos.x, pos.y, pos.z, yaw
+-                ));
+-            } else {
+-                if !was_panim {
+-                    unsafe { freeze_entity_locked(ped, false) };
+-                }
+-                sdk::log(&format!("lucia_emotes: FAILED to start solo .panim '{}'", pose.label));
+-            }
+-        }
+-    }
+-}
+-
+-unsafe fn pump_native_stream_locked(ped: usize, now: u64) {
+-    let mut skip_to: Option<(usize, usize, NativeClip, usize)> = None;
+-    {
+-        let Ok(mut g) = ACTIVE_EMOTE.lock() else {
+-            return;
+-        };
+-        let ActiveEmote::Native { slot, var_idx, active_clip, pending, .. } = &mut *g else {
+-            return;
+-        };
+-        let Some(req) = pending.as_mut() else {
+-            return;
+-        };
+-        if !unsafe { has_current_script_handler_locked() } {
+-            return;
+-        }
+-        let mut advance = false;
+-        let mut dispatched_ok = false;
+-        if !req.dict_requested {
+-            if !unsafe { does_anim_dict_exist_locked(req.dict_hash) } {
+-                sdk::log(&format!(
+-                    "lucia_emotes: anim dict '{}' ({:#010x}) not found — skipping",
+-                    req.dict_name, req.dict_hash
+-                ));
+-                advance = true;
+-            } else {
+-                unsafe { request_anim_dict_locked(req.dict_hash) };
+-                req.dict_requested = true;
+-                req.requested_ms = now;
+-            }
+-        } else if unsafe { has_anim_dict_loaded_locked(req.dict_hash) } {
+-            let clip_ptr = unsafe { get_anim_clip_locked(req.dict_hash, req.clip_hash) };
+-            if clip_ptr == 0 {
+-                sdk::log(&format!(
+-                    "lucia_emotes: clip '{}' missing inside '{}' — skipping",
+-                    req.clip_name, req.dict_name
+-                ));
+-                advance = true;
+-            } else {
+-                let flags1 = if req.looping { 1u64 } else { 0u64 };
+-                if unsafe {
+-                    task_scripted_anim_locked(ped, req.dict_hash, req.clip_hash, -1, flags1, 0, 0.25, 0.30)
+-                }
+-                .is_some()
+-                {
+-                    *active_clip = Some((req.dict_hash, req.clip_hash));
+-                    sdk::log(&format!(
+-                        "lucia_emotes: playing native clip '{}' ({} / {})",
+-                        req.label, req.dict_name, req.clip_name
+-                    ));
+-                    dispatched_ok = true;
+-                }
+-            }
+-        } else if now.saturating_sub(req.requested_ms) >= 2_500 {
+-            sdk::log(&format!(
+-                "lucia_emotes: timed out streaming '{}' — skipping",
+-                req.dict_name
+-            ));
+-            advance = true;
+-        }
+-
+-        let rem_next = req.attempts_left.saturating_sub(1);
+-        if dispatched_ok {
+-            *pending = None;
+-        } else if advance {
+-            if rem_next > 0 {
+-                if let SlotKind::Native(clips) = WHEEL_SLOTS[*slot % 8].kind {
+-                    if !clips.is_empty() {
+-                        let next_i = (*var_idx + 1) % clips.len();
+-                        skip_to = Some((*slot, next_i, clips[next_i], rem_next));
+-                    }
+-                }
+-            }
+-            *pending = None;
+-        }
+-    }
+-
+-    if let Some((slot, next_i, clip, rem)) = skip_to {
+-        if let Ok(mut g) = ACTIVE_EMOTE.lock() {
+-            if let ActiveEmote::Native { var_idx, label, pending, .. } = &mut *g {
+-                *var_idx = next_i;
+-                *label = clip.label.to_string();
+-                *pending = Some(PendingNativeReq {
+-                    dict_hash: clip.dict_hash(),
+-                    clip_hash: clip.clip_hash(),
+-                    dict_name: clip.dict,
+-                    clip_name: clip.clip,
+-                    label: clip.label,
+-                    looping: clip.looping,
+-                    requested_ms: now,
+-                    dict_requested: false,
+-                    attempts_left: rem,
+-                });
+-            }
+-        }
+-        let _ = slot;
++    if let Some(reason) = failure {
++        sdk::log(&format!("briana_emotes: '{}' failed: {reason}", req.label));
++        if req.dict_requested { unsafe { rva::remove_anim_dict_locked(req.dict_hash) }; }
++        *g = None;
+     }
+ }
+ 
+ unsafe fn tick_script_thread_locked(now: u64) {
+-    // Always advance solo `.panim` animation clock smoothly.
+-    let prev_clock = LAST_CLOCK_MS.swap(now, Ordering::Relaxed);
+-    if prev_clock != 0 && panim_driver::is_active() {
+-        let dt = (now.saturating_sub(prev_clock) as f32) * 0.001;
+-        panim_driver::advance_clock(dt);
+-    }
+-
+     wheel::tick_safety_locked(now);
+-
+     let player = local_player_ped();
+-    let eligible_ped = player.filter(|&p| {
+-        config::enabled()
+-            && is_playable_female_ped(p)
+-            && !is_ped_dead_or_dying(p)
+-            && ped_current_vehicle(p).is_none()
+-            && !is_blocking_ui_open()
+-    });
+-
+-    wheel::set_can_open(eligible_ped.is_some());
+-
+-    // Stop any active emote cleanly if player dies, enters a vehicle, switches to Jason, or disables mod.
+-    let is_emoting = !matches!(*ACTIVE_EMOTE.lock().unwrap_or_else(|e| e.into_inner()), ActiveEmote::None);
+-    if is_emoting && eligible_ped.is_none() {
+-        unsafe { stop_active_emote_locked(player) };
+-        unsafe { prompt::update_locked(false, "", false, "", false) };
+-        return;
+-    }
+-
+-    let Some(ped) = eligible_ped else {
++    let eligible = player.filter(|&p| config::enabled() && is_playable_female_ped(p)
++        && !is_ped_dead_or_dying(p) && ped_current_vehicle(p).is_none() && !is_blocking_ui_open());
++    wheel::set_can_open(eligible.is_some());
++    let owner = ACTIVE_EMOTE.lock().ok().and_then(|g| g.as_ref().map(|d| d.ped));
++    if owner.is_some() && owner != eligible {
++        unsafe { stop_active_emote_locked(owner.filter(|&p| player == Some(p))) };
++    }
++    let Some(ped) = eligible else {
+         unsafe { prompt::update_locked(false, "", false, "", false) };
+         return;
+     };
+-
+-    // Consume any newly picked Emote Wheel slot!
+-    if let Some((slot, var_idx)) = wheel::take_pending_pick() {
+-        unsafe { start_pick_locked(ped, slot, var_idx, now) };
+-    }
+-
+-    // Stream & dispatch pending native `anim.rpf` clip.
++    if let Some((slot, variant)) = wheel::take_pending_pick() {
++        unsafe { start_pick_locked(ped, slot, variant, now) };
++    }
+     unsafe { pump_native_stream_locked(ped, now) };
+-
+-    // Read current active emote metadata for native `CUiPrompt` HUD & move-to-cancel.
+-    let active_info: Option<(usize, usize, u64)> = {
+-        let Ok(g) = ACTIVE_EMOTE.lock() else {
++    let active = ACTIVE_EMOTE.lock().ok().and_then(|g| g.as_ref().map(|d| (d.slot, d.started_ms, d.dispatched)));
++    if let Some((slot, started, dispatched)) = active {
++        if !wheel::is_emote_wheel_active() && config::move_to_cancel()
++            && now.saturating_sub(started) >= 650 && (poll_wasd_held() || poll_left_stick_moved()) {
++            unsafe { stop_active_emote_locked(Some(ped)); prompt::update_locked(false, "", false, "", false); }
+             return;
+-        };
+-        match *g {
+-            ActiveEmote::Native { slot, var_idx, started_ms, .. }
+-            | ActiveEmote::SoloPanim { slot, var_idx, started_ms, .. } => {
+-                Some((slot, var_idx, started_ms))
+-            }
+-            ActiveEmote::None => None,
+-        }
+-    };
+-
+-    if let Some((slot, _var_idx, started_ms)) = active_info {
+-        // Keep facial expression target skeleton synced in case of outfit/skeleton rebuild.
+-        if let Some(skel) = entity_skeleton(ped) {
+-            face::set_active(true, skel);
+-        }
+-
+-        // Smooth movement cancel after 650 ms grace period (strictly while wheel isn't held open).
+-        if config::move_to_cancel()
+-            && !wheel::is_emote_wheel_active()
+-            && now.saturating_sub(started_ms) >= 650
+-            && (poll_wasd_held() || poll_left_stick_moved())
+-        {
+-            unsafe { stop_active_emote_locked(Some(ped)) };
+-            unsafe { prompt::update_locked(false, "", false, "", false) };
+-            return;
+-        }
+-
+-        let n_vars = catalog::variant_count(slot);
+-        let show_hud = !wheel::is_emote_wheel_active();
+-        let next_lbl = format!(
+-            "Next {} ({}/{})",
+-            WHEEL_SLOTS[slot % 8].category,
+-            wheel::get_variant(slot) + 1,
+-            n_vars
+-        );
+-        let mood_lbl = format!("Mood: {}", face::mood().label());
+-        let ev = unsafe {
+-            prompt::update_locked(
+-                show_hud && n_vars > 1,
+-                &next_lbl,
+-                show_hud && config::expressions_enabled(),
+-                &mood_lbl,
+-                show_hud,
+-            )
+-        };
+-        if ev.stop_emote {
+-            unsafe { stop_active_emote_locked(Some(ped)) };
+-        } else if ev.next_variant && n_vars > 1 {
+-            let next_v = wheel::step_variant(slot, 1);
+-            unsafe { start_pick_locked(ped, slot, next_v, now) };
+-        } else if ev.cycle_mood {
+-            let m = face::cycle_mood();
+-            config::DEFAULT_MOOD_IDX.store(m as usize, Ordering::Release);
+-            config::save();
+-            sdk::log(&format!("lucia_emotes: cycled facial mood -> '{}'", m.label()));
++        }
++        let n = catalog::variant_count(slot);
++        let show = !wheel::is_emote_wheel_active();
++        let label = format!("Next {} ({}/{})", WHEEL_SLOTS[slot].category, wheel::get_variant(slot) + 1, n);
++        let ev = unsafe { prompt::update_locked(show && dispatched && n > 1, &label, false, "", show) };
++        if ev.stop_emote { unsafe { stop_active_emote_locked(Some(ped)) }; }
++        else if ev.next_variant && dispatched && n > 1 {
++            let v = wheel::step_variant(slot, 1);
++            unsafe { start_pick_locked(ped, slot, v, now) };
+         }
+     } else {
+         unsafe { prompt::update_locked(false, "", false, "", false) };
+@@ -576,7 +304,7 @@
+ // Pause Menu -> Mod Settings -> "Lucia Emotes" Registration
+ // ============================================================================
+ 
+-const GROUP: &str = "Lucia Emotes";
++const GROUP: &str = "Briana Dance";
+ 
+ extern "C" fn cb_enabled_get() -> bool {
+     config::enabled()
+@@ -586,30 +314,6 @@
+     config::save();
+ }
+ 
+-extern "C" fn cb_mood_values(ctx: *mut c_void, push: CValuesPush) {
+-    for i in 0..5 {
+-        let s = FaceMood::from_usize(i).label();
+-        push(ctx, s.as_ptr(), s.len());
+-    }
+-}
+-extern "C" fn cb_mood_get() -> usize {
+-    face::mood() as usize
+-}
+-extern "C" fn cb_mood_set(v: usize) {
+-    let m = FaceMood::from_usize(v);
+-    face::set_mood(m);
+-    config::DEFAULT_MOOD_IDX.store(m as usize, Ordering::Release);
+-    config::save();
+-}
+-
+-extern "C" fn cb_expr_get() -> bool {
+-    config::expressions_enabled()
+-}
+-extern "C" fn cb_expr_set(v: bool) {
+-    config::EXPRESSIONS_ENABLED.store(v, Ordering::Release);
+-    config::save();
+-}
+-
+ extern "C" fn cb_move_cancel_get() -> bool {
+     config::move_to_cancel()
+ }
+@@ -618,77 +322,10 @@
+     config::save();
+ }
+ 
+-extern "C" fn cb_jiggle_get() -> bool {
+-    config::panim_jiggle_enabled()
+-}
+-extern "C" fn cb_jiggle_set(v: bool) {
+-    config::PANIM_JIGGLE_ENABLED.store(v, Ordering::Release);
+-    config::save();
+-}
+-
+-extern "C" fn cb_reload_get() -> bool {
+-    false
+-}
+-extern "C" fn cb_reload_set(v: bool) {
+-    if v {
+-        let n = catalog::reload_custom_poses();
+-        sdk::log(&format!("lucia_emotes: hot-reloaded {n} custom .panim pose(s) from Mod Settings"));
+-    }
+-}
+-
+ fn register_mod_settings() {
+-    if !sdk::has_mod_settings_sdk() {
+-        return;
+-    }
+-    sdk::register_switch(
+-        GROUP,
+-        "lucia_emotes.enabled",
+-        "Enable Lucia Emotes Tab",
+-        "Adds a native EMOTES tab to the loadout wheel (WEAPONS | ITEMS | EMOTES | CLOTHES via Q / RB) for Lucia and female character swaps.",
+-        cb_enabled_get,
+-        cb_enabled_set,
+-    );
+-    sdk::register_choice(
+-        GROUP,
+-        "lucia_emotes.default_mood",
+-        "Facial Expression Mood",
+-        "Native FaceEngine expression layered on Lucia during emotes and poses (also cycleable live with X).",
+-        cb_mood_values,
+-        cb_mood_get,
+-        cb_mood_set,
+-    );
+-    sdk::register_switch(
+-        GROUP,
+-        "lucia_emotes.expressions",
+-        "Enable Facial Expressions",
+-        "Layers seductive FaceEngine expressions (Flirty Smile, Lip Bite, Kissy Face, Sultry Gaze) while emoting.",
+-        cb_expr_get,
+-        cb_expr_set,
+-    );
+-    sdk::register_switch(
+-        GROUP,
+-        "lucia_emotes.move_to_cancel",
+-        "Move to Cancel Emote",
+-        "Automatically blends out of any active emote or pose when you press WASD or push the left stick.",
+-        cb_move_cancel_get,
+-        cb_move_cancel_set,
+-    );
+-    sdk::register_switch(
+-        GROUP,
+-        "lucia_emotes.panim_jiggle",
+-        "Custom .panim Breast & Butt Jiggle",
+-        "Enables live spring-damper breast and buttock physics during Custom .panim solo poses.",
+-        cb_jiggle_get,
+-        cb_jiggle_set,
+-    );
+-    sdk::register_switch(
+-        GROUP,
+-        "lucia_emotes.reload_poses",
+-        "Reload Custom .panim Poses",
+-        "Hot-reloads all solo .panim files from mods\\lucia_emotes\\poses\\ right away.",
+-        cb_reload_get,
+-        cb_reload_set,
+-    );
++    if !sdk::has_mod_settings_sdk() { return; }
++    sdk::register_switch(GROUP, "briana_emotes.enabled", "Enable Dance Tab", "Adds DANCE to the female protagonist radial wheel.", cb_enabled_get, cb_enabled_set);
++    sdk::register_switch(GROUP, "briana_emotes.move_to_cancel", "Move to Cancel Dance", "Stop the dance on movement.", cb_move_cancel_get, cb_move_cancel_set);
+ }
+ 
+ // ============================================================================
+@@ -704,17 +341,18 @@
+     rva::BASE.store(base_addr, Ordering::Release);
+     let has_sdk = sdk::init(tls_index);
+     sdk::log(&format!(
+-        "lucia_emotes: v0.1.1 initializing (base={base_addr:#x}, tls_index={tls_index}, bbc_sdk={has_sdk}, data_dir={})",
++        "briana_emotes: v0.1.0 preview initializing (base={base_addr:#x}, tls_index={tls_index}, bbc_sdk={has_sdk}, data_dir={})",
+         sdk::data_dir().display()
+     ));
+ 
+     let prologues_ok = rva::verify_prologues(base_addr);
+     if !prologues_ok {
+-        sdk::log("lucia_emotes: one or more prologues mismatched — check game build 1.0.2.1");
++        sdk::log("briana_emotes: incompatible game hooks; dance disabled");
++        return;
+     }
+ 
+     config::load();
+-    let custom_n = catalog::reload_custom_poses();
++    
+ 
+     let mut placed = 0usize;
+     match unsafe {
+@@ -728,20 +366,16 @@
+     } {
+         Ok(mode) => {
+             placed += 1;
+-            sdk::log(&format!("lucia_emotes: hooked Unlock +{RVA_UNLOCK:#010x} ({mode})"));
+-        }
+-        Err(e) => sdk::log(&format!("lucia_emotes: FAILED Unlock: {e}")),
++            sdk::log(&format!("briana_emotes: hooked Unlock +{RVA_UNLOCK:#010x} ({mode})"));
++        }
++        Err(e) => sdk::log(&format!("briana_emotes: FAILED Unlock: {e}")),
+     }
+ 
+     placed += wheel::install(base_addr);
+     icons::install(base_addr);
+-    if face::install(base_addr) {
+-        placed += 1;
+-    }
+-    placed += panim_driver::install(base_addr);
+     register_mod_settings();
+ 
+     sdk::log(&format!(
+-        "lucia_emotes: ready ({placed} core hooks placed, {custom_n} custom solo .panim poses loaded, female-only mode ON)"
++        "briana_emotes: ready ({placed} core hooks placed, 20 native references, female protagonist only)"
+     ));
+ }
+--- a/mods/lucia-emotes/src/rva.rs
++++ b/mods/lucia-emotes/src/rva.rs
+@@ -292,26 +292,14 @@
+     let checks: &[(&str, usize, &[u8])] = &[
+         ("Unlock", RVA_UNLOCK, ENTRY_UNLOCK),
+         ("EntityToRef16", RVA_ENTITY_TO_REF16, ENTRY_ENTITY_TO_REF16),
+-        ("FreezeEntity", RVA_FREEZE_ENTITY, ENTRY_FREEZE_ENTITY),
+         ("GetScriptHandler", RVA_GET_CURRENT_SCRIPT_HANDLER, ENTRY_GET_CURRENT_SCRIPT_HANDLER),
+         ("DoesAnimDictExist", RVA_DOES_ANIM_DICT_EXIST, ENTRY_DOES_ANIM_DICT_EXIST),
+         ("RequestAnimDict", RVA_REQUEST_ANIM_DICT, ENTRY_REQUEST_ANIM_DICT),
+         ("HasAnimDictLoaded", RVA_HAS_ANIM_DICT_LOADED, ENTRY_HAS_ANIM_DICT_LOADED),
++        ("RemoveAnimDict", RVA_REMOVE_ANIM_DICT, ENTRY_REMOVE_ANIM_DICT),
+         ("GetAnimClip", RVA_GET_ANIM_CLIP, ENTRY_GET_ANIM_CLIP),
+         ("TaskScriptedAnim", RVA_TASK_SCRIPTED_ANIM, ENTRY_TASK_SCRIPTED_ANIM),
+         ("StopAnimTask", RVA_STOP_ANIM_TASK, ENTRY_STOP_ANIM_TASK),
+-        ("ClearPedTasks", RVA_CLEAR_PED_TASKS, ENTRY_CLEAR_PED_TASKS),
+-        ("ClearPedTasksImmReal", RVA_CLEAR_PED_TASKS_IMM_REAL, ENTRY_CLEAR_PED_TASKS_IMM_REAL),
+-        ("crSkeleton::Update", RVA_CR_SKELETON_UPDATE, ENTRY_CR_SKELETON_UPDATE),
+-        ("crSkeleton::PoseUpdate", RVA_CR_SKELETON_POSE_UPDATE, ENTRY_CR_SKELETON_POSE_UPDATE),
+-        ("crExpressions::ProcessAll", RVA_CR_EXPR_PROCESS_ALL, ENTRY_CR_EXPR_PROCESS_ALL),
+-        ("smhGroom::UpdateBBox", RVA_SMH_UPDATE_BBOX, ENTRY_SMH_UPDATE_BBOX),
+-        ("smhGroom::PackBBox", RVA_SMH_PACK_BBOX, ENTRY_SMH_PACK_BBOX),
+-        ("smhGroom::ComputeBBox", RVA_SMH_COMPUTE_BBOX, ENTRY_SMH_COMPUTE_BBOX),
+-        ("smhGroom::BuildSimDispatch", RVA_SMH_BUILD_SIM_DISPATCH, ENTRY_SMH_BUILD_SIM_DISPATCH),
+-        ("SecMo::SyncNodeFlags", RVA_SECMO_SYNC_NODE_FLAGS, ENTRY_SECMO_SYNC_NODE_FLAGS),
+-        ("SecMo::InitNodeFlags", RVA_SECMO_INIT_NODE_FLAGS, ENTRY_SECMO_INIT_NODE_FLAGS),
+-        ("AnimDir::UpdateSecMo", RVA_ANIM_DIR_UPDATE_MOTION, ENTRY_ANIM_DIR_UPDATE_MOTION),
+         ("TextLookup", RVA_TEXT_LOOKUP, ENTRY_TEXT_LOOKUP),
+         ("UiEvent", RVA_UI_EVENT, ENTRY_UI_EVENT),
+         ("UiReply", RVA_UI_REPLY, ENTRY_UI_REPLY),
+@@ -328,7 +316,7 @@
+     let mut ok = true;
+     for &(name, rva, entry) in checks {
+         if !check_bytes_or_hooked(b + rva, entry) {
+-            crate::sdk::log(&format!("lucia_emotes: prologue mismatch for {name} @ +{rva:#010x}"));
++            crate::sdk::log(&format!("briana_emotes: prologue mismatch for {name} @ +{rva:#010x}"));
+             ok = false;
+         }
+     }
+@@ -454,22 +442,10 @@
+ /// (Mandy / Vicki / etc. running on Lucia's model or their own female archetype), or any playable
+ /// female (`fr1`) skeleton with `BM_L_Breast`. Always returns `false` for Jason (`JASON_MODEL_KEY`).
+ pub fn is_playable_female_ped(ped: usize) -> bool {
+-    if !is_ped_live(ped) {
+-        return false;
+-    }
++    if !is_ped_live(ped) { return false; }
+     let model_key = read_safe::<usize>(ped + ENT_MODEL_INFO_OFF)
+-        .and_then(|mi| read_safe::<u64>(mi + 0x60))
+-        .unwrap_or(0);
+-    if model_key == JASON_MODEL_KEY {
+-        return false;
+-    }
+-    if matches!(model_key, LUCIA_MODEL_KEY | MANDY_MODEL_KEY | VICKI_MODEL_KEY) {
+-        return true;
+-    }
+-    // Fallback for any custom female character swap via `fr1` breast bone check.
+-    entity_skeleton(ped)
+-        .and_then(|skel| bone_index_from_tag(skel, BM_L_BREAST_TAG))
+-        .is_some()
++        .and_then(|mi| read_safe::<u64>(mi + 0x60)).unwrap_or(0);
++    matches!(model_key, LUCIA_MODEL_KEY | 0x6a5a_1e6a_82d9_b48c)
+ }
+ 
+ pub fn is_ped_dead_or_dying(ped: usize) -> bool {
+--- a/mods/lucia-emotes/src/sdk.rs
++++ b/mods/lucia-emotes/src/sdk.rs
+@@ -1,5 +1,5 @@
+ //! Dynamic C-ABI bridge to `bbc_mods.dll` (Pause Menu > Mod Settings & host log),
+-//! standalone VODKA/LARP root folder resolution, and dedicated `logs/lucia-emotes.log` writer.
++//! standalone VODKA/LARP root folder resolution, and dedicated `logs/briana-dance.log` writer.
+ 
+ #![allow(dead_code)]
+ 
+@@ -75,7 +75,7 @@
+     let _ = LOG_FILE.get_or_init(|| {
+         let log_dir = root_dir().join("logs");
+         let _ = fs::create_dir_all(&log_dir);
+-        let path = log_dir.join("lucia-emotes.log");
++        let path = log_dir.join("briana-dance.log");
+         let file = OpenOptions::new().create(true).write(true).truncate(true).open(path).ok();
+         Mutex::new(file)
+     });
+@@ -93,7 +93,7 @@
+         .is_some_and(|s| s.register_switch.is_some() && s.register_choice.is_some())
+ }
+ 
+-/// Resolves the VODKA/LARP root folder containing `mods\lucia_emotes.dll` (or `bin\mods\lucia_emotes.dll`).
++/// Resolves the VODKA/LARP root folder containing `mods\briana_emotes.dll` (or `bin\mods\briana_emotes.dll`).
+ pub fn root_dir() -> &'static PathBuf {
+     ROOT_DIR.get_or_init(|| {
+         let mut hmod = std::ptr::null_mut();
+@@ -128,14 +128,14 @@
+     })
+ }
+ 
+-/// Returns `<root>\mods\lucia_emotes` (or `<root>\bin\mods\lucia_emotes` if present).
++/// Returns `<root>\mods\briana_emotes` (or `<root>\bin\mods\briana_emotes` if present).
+ pub fn data_dir() -> PathBuf {
+     let root = root_dir();
+-    let direct = root.join("mods").join("lucia_emotes");
++    let direct = root.join("mods").join("briana_emotes");
+     if direct.exists() {
+         return direct;
+     }
+-    let bin_mods = root.join("bin").join("mods").join("lucia_emotes");
++    let bin_mods = root.join("bin").join("mods").join("briana_emotes");
+     if bin_mods.exists() {
+         return bin_mods;
+     }
+--- a/mods/lucia-emotes/src/wheel.rs
++++ b/mods/lucia-emotes/src/wheel.rs
+@@ -482,7 +482,7 @@
+         FOCUSED_SLOT.store(255, Ordering::Release);
+         LAST_LABEL_KEY.store(u32::MAX, Ordering::Release);
+         sdk::log(&format!(
+-            "lucia_emotes[wheel]: left EMOTES tab -> {new_tab} (grace={grace_swallow})"
++            "briana_emotes[wheel]: left EMOTES tab -> {new_tab} (grace={grace_swallow})"
+         ));
+     }
+ }
+@@ -523,9 +523,9 @@
+     let v_lbl = catalog::variant_label(s, v_idx);
+     let n = catalog::variant_count(s);
+     let cat_line = if n > 1 {
+-        format!("EMOTES - {}  (LT/RT Variant)", def.category)
++        format!("DANCE - {}  (LT/RT Variant)", def.category)
+     } else {
+-        format!("EMOTES - {}", def.category)
++        format!("DANCE - {}", def.category)
+     };
+     let action_txt = match def.kind {
+         SlotKind::StopEmote => "Stop Emote",
+@@ -593,7 +593,7 @@
+ 
+     if prev_key != new_key {
+         sdk::log(&format!(
+-            "lucia_emotes[wheel]: paint slot={f} var={}/{n} ('{}' / '{}') tile={tile:#x} ok={tile_ok}",
++            "briana_emotes[wheel]: paint slot={f} var={}/{n} ('{}' / '{}') tile={tile:#x} ok={tile_ok}",
+             cur + 1,
+             WHEEL_SLOTS[f].category,
+             catalog::variant_label(f, cur)
+@@ -794,7 +794,7 @@
+             let was = FOCUSED_SLOT.load(Ordering::Acquire) as usize;
+             if was < 8 {
+                 sdk::log(&format!(
+-                    "lucia_emotes[wheel]: picked slot {was} ('{}') on wheel close",
++                    "briana_emotes[wheel]: picked slot {was} ('{}') on wheel close",
+                     WHEEL_SLOTS[was].category
+                 ));
+                 commit_slot(was);
+@@ -956,15 +956,15 @@
+ unsafe extern "win64" fn hook_text_lookup(mgr: usize, hash: u32, flag: u32) -> *const c_char {
+     if hash == tab_pill::TXT_TAB_EMOTES {
+         if TEXT_LOOKUP_LOG_COUNT.fetch_add(1, Ordering::Relaxed) < 12 {
+-            sdk::log("lucia_emotes[wheel]: TextLookup served TXT_TAB_EMOTES -> 'EMOTES'");
+-        }
+-        return c"EMOTES".as_ptr();
++            sdk::log("briana_emotes[wheel]: TextLookup served TXT_TAB_EMOTES -> 'EMOTES'");
++        }
++        return c"DANCE".as_ptr();
+     }
+     if hash >= TXT_BASE && hash < TXT_BASE + TXT_SLOT_COUNT as u32 {
+         if let Some(p) = ptr_local_text(hash) {
+             if TEXT_LOOKUP_LOG_COUNT.fetch_add(1, Ordering::Relaxed) < 12 {
+                 let s = unsafe { std::ffi::CStr::from_ptr(p).to_string_lossy() };
+-                sdk::log(&format!("lucia_emotes[wheel]: TextLookup served {hash:#010x} -> '{s}'"));
++                sdk::log(&format!("briana_emotes[wheel]: TextLookup served {hash:#010x} -> '{s}'"));
+             }
+             return p;
+         }
+@@ -1025,7 +1025,7 @@
+                         && RAW_NUM_LOG_COUNT.fetch_add(1, Ordering::Relaxed) < 24
+                     {
+                         sdk::log(&format!(
+-                            "lucia_emotes[wheel]: RawText counter @ {widget:#x} = '{s}' (ret={ret}, ev={}, d0={:#x}, 14c={:#x}->{:#x})",
++                            "briana_emotes[wheel]: RawText counter @ {widget:#x} = '{s}' (ret={ret}, ev={}, d0={:#x}, 14c={:#x}->{:#x})",
+                             read_safe::<u8>(widget + 0x155).unwrap_or(0),
+                             read_safe::<usize>(widget + 0xD0).unwrap_or(0),
+                             cur_14c,
+@@ -1062,7 +1062,7 @@
+         if let Some(ev) = read_safe::<[u32; 6]>(ev_ptr as usize) {
+             if on_emotes && PUSH_EV_LOG_COUNT.fetch_add(1, Ordering::Relaxed) < 16 {
+                 sdk::log(&format!(
+-                    "lucia_emotes[wheel]: PushEvent HUD_QUICK_SELECT ev=[{:#x}, {:#x}, {:#x}, {:#x}, {:#x}, {:#x}]",
++                    "briana_emotes[wheel]: PushEvent HUD_QUICK_SELECT ev=[{:#x}, {:#x}, {:#x}, {:#x}, {:#x}, {:#x}]",
+                     ev[0], ev[1], ev[2], ev[3], ev[4], ev[5]
+                 ));
+             }
+@@ -1136,11 +1136,11 @@
+                             NEED_FULL_REDRAW.store(true, Ordering::Release);
+                             NEED_TAB_FLAG_SYNC.store(true, Ordering::Release);
+                             tab_pill::request_visual_sync();
+-                            sdk::log("lucia_emotes[wheel]: entered EMOTES tab via RB");
++                            sdk::log("briana_emotes[wheel]: entered EMOTES tab via RB");
+                         }
+                     } else if cur == TAB_EMOTES {
+                         leave_emotes_tab(TAB_CLOTHES, false);
+-                        sdk::log("lucia_emotes[wheel]: EMOTES -> CLOTHES via RB");
++                        sdk::log("briana_emotes[wheel]: EMOTES -> CLOTHES via RB");
+                     }
+                 }
+                 if SWALLOW_RB.load(Ordering::Acquire) {
+@@ -1221,7 +1221,7 @@
+                     let slot = (cur + off + 6).wrapping_add(rel as usize);
+                     if let Some(raw) = read_safe::<usize>(slot).filter(|&p| is_valid_ptr(p) && p != cur && p != orig) {
+                         sdk::log(&format!(
+-                            "lucia_emotes[wheel]: resolved raw {name} trampoline {raw:#x} (behind undress stub {cur:#x})"
++                            "briana_emotes[wheel]: resolved raw {name} trampoline {raw:#x} (behind undress stub {cur:#x})"
+                         ));
+                         return raw;
+                     }
+@@ -1248,9 +1248,9 @@
+         match unsafe { detour::detour_or_chain(b + rva, entry, &[], hook, orig) } {
+             Ok(mode) => {
+                 placed += 1;
+-                sdk::log(&format!("lucia_emotes[wheel]: hooked {name} +{rva:#010x} ({mode})"));
+-            }
+-            Err(e) => sdk::log(&format!("lucia_emotes[wheel]: FAILED {name}: {e}")),
++                sdk::log(&format!("briana_emotes[wheel]: hooked {name} +{rva:#010x} ({mode})"));
++            }
++            Err(e) => sdk::log(&format!("briana_emotes[wheel]: FAILED {name}: {e}")),
+         }
+     }
+     placed += tab_pill::install_hooks(b);
