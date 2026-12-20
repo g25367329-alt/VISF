@@ -1,0 +1,6 @@
+# Briana Hotfix 0.2.2 (testing)
+Install only with Briana Complete v8 and the matching supported game version. Exit the game, back up bbc_mods.dll and mods/briana_emotes.dll, replace both from this archive. Keep your existing Salon Plus and configuration. Rollback: restore both backed-up DLLs.
+- Jason seat height default -0.45 m relative to 0.2.1, adjustable in Mod Settings > Briana Dance > Jason seat height. Stop the scene before trying a new height. Briana's position is unchanged.
+- Auto outfit snapshot after explicitly selecting clothing and exiting the shop/wardrobe, with identity check and settled clothing IDs and variants. Manual slots remain independent. Wait a few seconds after exit before saving/restarting. Restoration waits for item definitions and rechecks the result. Inspect wardrobe logs for "Briana auto outfit" and "saved pins restore".
+- Existing dance catalog unchanged. The seven paired references come from the upstream plugin's native clip references, not a complete independently verified in-game catalog. No proprietary animation files included. No new unverified clips added.
+- CI tests do not establish in-game correctness. Test both seats, older solo dances, and restart wearing a chosen outfit. If capture did not occur, use a manual slot as a fallback and report logs.
