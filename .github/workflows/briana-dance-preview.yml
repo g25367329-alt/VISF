@@ -1,0 +1,49 @@
+name: Briana Dance Preview (Windows x64)
+on:
+  push:
+    branches: [briana-complete-public-v8]
+    paths:
+      - 'BrianaDance/**'
+      - '.github/workflows/briana-dance-preview.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: fxceless/bbc-mods
+          ref: 0fb42c4b734c1c37f537e707c4c77f1c588618e5
+          path: upstream
+      - name: Apply isolated source patch
+        shell: pwsh
+        run: |
+          cd upstream
+          git apply --check ../BrianaDance/briana-dance-preview.patch
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git apply ../BrianaDance/briana-dance-preview.patch
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Test animation catalog
+        shell: pwsh
+        run: cargo test --manifest-path upstream/mods/lucia-emotes/Cargo.toml --target x86_64-pc-windows-msvc --target-dir dance-target
+      - name: Build standalone plugin
+        shell: pwsh
+        run: cargo build --release --manifest-path upstream/mods/lucia-emotes/Cargo.toml --target x86_64-pc-windows-msvc --target-dir dance-target
+      - name: Package
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force package/mods | Out-Null
+          Copy-Item dance-target/x86_64-pc-windows-msvc/release/briana_emotes.dll package/mods/
+          Copy-Item BrianaDance/briana-dance-preview.patch package/
+          Copy-Item BrianaDance/README.md package/
+          if (Test-Path upstream/LICENSE) { Copy-Item upstream/LICENSE package/ }
+          Get-FileHash package/mods/briana_emotes.dll -Algorithm SHA256 | Format-List | Out-File package/SHA256.txt
+          Compress-Archive -Path package/* -DestinationPath Briana-Dance-Preview-0.1.0-Windows-x64.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Briana-Dance-Preview-0.1.0-Windows-x64
+          path: Briana-Dance-Preview-0.1.0-Windows-x64.zip
+          if-no-files-found: error
