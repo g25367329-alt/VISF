@@ -29,15 +29,9 @@ jobs:
             git apply $patch
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
-      - name: Core tests
-        shell: pwsh
-        run: cargo test --lib --manifest-path upstream/mods/undress-wardrobe/Cargo.toml
       - name: Dance tests
         shell: pwsh
         run: cargo test --manifest-path upstream/mods/lucia-emotes/Cargo.toml --target x86_64-pc-windows-msvc --target-dir dance-target
-      - name: Core build
-        shell: pwsh
-        run: cargo build --release --manifest-path upstream/payload/Cargo.toml
       - name: Dance build
         shell: pwsh
         run: cargo build --release --manifest-path upstream/mods/lucia-emotes/Cargo.toml --target x86_64-pc-windows-msvc --target-dir dance-target
@@ -45,17 +39,14 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force package/mods | Out-Null
-          Copy-Item upstream/payload/target/release/bbc_mods.dll package/
           Copy-Item dance-target/x86_64-pc-windows-msvc/release/briana_emotes.dll package/mods/
-          Copy-Item BrianaHotfix/wardrobe-hotfix.patch package/
           Copy-Item BrianaNative/recovery.patch package/
-          Copy-Item patches/brianna-v0.7.58.patch package/
           Copy-Item BrianaNative/README.md package/
           if (Test-Path upstream/LICENSE) { Copy-Item upstream/LICENSE package/ }
-          Get-FileHash package/bbc_mods.dll, package/mods/briana_emotes.dll -Algorithm SHA256 | Format-List | Out-File package/SHA256.txt
-          Compress-Archive -Path package/* -DestinationPath Briana-Native-Dance-0.2.3-Windows-x64.zip
+          Get-FileHash package/mods/briana_emotes.dll -Algorithm SHA256 | Format-List | Out-File package/SHA256.txt
+          Compress-Archive -Path package/* -DestinationPath Briana-Native-Dance-0.2.4-Windows-x64.zip
       - uses: actions/upload-artifact@v4
         with:
-          name: Briana-Native-Dance-0.2.3-Windows-x64
-          path: Briana-Native-Dance-0.2.3-Windows-x64.zip
+          name: Briana-Native-Dance-0.2.4-Windows-x64
+          path: Briana-Native-Dance-0.2.4-Windows-x64.zip
           if-no-files-found: error
