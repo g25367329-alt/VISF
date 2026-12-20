@@ -22,9 +22,9 @@ jobs:
         shell: pwsh
         run: |
           cd upstream
-          git apply --check ../JasonVIP/dance.patch
+          git apply --check ../JasonVIP/recovery.patch
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          git apply ../JasonVIP/dance.patch
+          git apply ../JasonVIP/recovery.patch
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Test animation catalog
         shell: pwsh
@@ -37,13 +37,13 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force package/mods | Out-Null
           Copy-Item dance-target/x86_64-pc-windows-msvc/release/briana_emotes.dll package/mods/
-          Copy-Item JasonVIP/dance.patch package/
+          Copy-Item JasonVIP/recovery.patch package/
           Copy-Item JasonVIP/README.md package/
           if (Test-Path upstream/LICENSE) { Copy-Item upstream/LICENSE package/ }
           Get-FileHash package/mods/briana_emotes.dll -Algorithm SHA256 | Format-List | Out-File package/SHA256.txt
-          Compress-Archive -Path package/* -DestinationPath Briana-Dance-Preview-0.2.0-Windows-x64.zip
+          Compress-Archive -Path package/* -DestinationPath Briana-Dance-Preview-0.2.1-Windows-x64.zip
       - uses: actions/upload-artifact@v4
         with:
-          name: Briana-Dance-Preview-0.2.0-Windows-x64
-          path: Briana-Dance-Preview-0.2.0-Windows-x64.zip
+          name: Briana-Dance-Preview-0.2.1-Windows-x64
+          path: Briana-Dance-Preview-0.2.1-Windows-x64.zip
           if-no-files-found: error
