@@ -5,7 +5,7 @@
 -name = "lucia-emotes"
 -version = "0.1.1"
 +name = "briana-dance"
-+version = "0.2.6"
++version = "0.2.7"
  edition = "2024"
  license = "GPL-3.0-or-later"
 -description = "Lucia Native Emote, Twerk & Seductive Pose Wheel (Native anim.rpf + Custom .panim Solo Poses, VODKA + LARP)"
@@ -1054,11 +1054,11 @@
  pub static EXPRESSIONS_ENABLED: AtomicBool = AtomicBool::new(true);
  pub static PANIM_JIGGLE_ENABLED: AtomicBool = AtomicBool::new(true);
 +pub static JASON_SEAT_HEIGHT_IDX: AtomicUsize = AtomicUsize::new(3);
-+pub const SEAT_HEIGHTS: [f32; 8] = [-0.70, -0.60, -0.50, -0.45, -0.40, -0.30, -0.20, 0.0];
++pub const SEAT_HEIGHTS: [f32; 8] = [-0.25, -0.15, -0.05, 0.0, 0.05, 0.10, 0.20, 0.25];
 +pub fn seat_height() -> f32 { SEAT_HEIGHTS[JASON_SEAT_HEIGHT_IDX.load(Ordering::Acquire).min(SEAT_HEIGHTS.len()-1)] }
 +
 +pub static JOH_HEIGHT_IDX: AtomicUsize = AtomicUsize::new(3);
-+pub const JOH_HEIGHTS: [f32; 7] = [-0.60, -0.40, -0.20, 0.0, 0.20, 0.40, 0.60];
++pub const JOH_HEIGHTS: [f32; 7] = [-0.25, -0.20, -0.10, 0.0, 0.10, 0.20, 0.25];
 +pub fn joh_height()->f32 { JOH_HEIGHTS[JOH_HEIGHT_IDX.load(Ordering::Acquire).min(JOH_HEIGHTS.len()-1)] }
 +
  pub static DEFAULT_MOOD_IDX: AtomicUsize = AtomicUsize::new(1);
@@ -1084,7 +1084,7 @@
      let _ = fs::create_dir_all(&dir);
 --- a/mods/lucia-emotes/src/lib.rs
 +++ b/mods/lucia-emotes/src/lib.rs
-@@ -1,12 +1,282 @@
+@@ -1,12 +1,252 @@
 -//! Lucia Native Emote, Twerk & Seductive Pose Wheel (`mods\lucia_emotes.dll`).
 -//!
 -//! Universal VODKA + LARP plugin DLL exporting `bbc_mod_init(base, tls_index)`.
@@ -1094,7 +1094,7 @@
 -//! live breast/butt physics + VI CBBE scale preservation), native `FaceEngine` expressions,
 -//! native `CUiPrompt` bottom-right controls, and Pause Menu > Mod Settings > `Lucia Emotes`.
 -
-+//! Briana Dance 0.2.6. Native solo and paired chair routines.
++//! Briana Dance 0.2.7. Native solo and paired chair routines.
 +mod pair {
 +use crate::math::{Vec3, joaat32};
 +use crate::rva::*;
@@ -1107,15 +1107,16 @@
 +fn near(a:Vec3,b:Vec3,r:f32)->bool {
 +    (a.z-b.z).abs()<1.25 && (a.x-b.x).hypot(a.y-b.y)<=r
 +}
-+fn male_anchor(seat:usize, dz:f32)->Vec3 {
-+    let p=SEATS[seat].0; Vec3::new(p.x,p.y,p.z+dz)
++// BBC/VISF uses a standing-root anchor (floor + 0.965), not the cushion surface.
++const STANDING_ROOT: f32 = 0.965;
++fn male_anchor(seat:usize, floor:f32, dz:f32)->Vec3 {
++    let p=SEATS[seat].0; Vec3::new(p.x,p.y,floor+STANDING_ROOT+dz)
 +}
-+fn aligned(i:usize, seat:usize)->(Vec3,f32) {
++fn aligned(i:usize, seat:usize, floor:f32, dz:f32)->(Vec3,f32) {
 +    let m=&LAP_DANCE_MOVES[i];
-+    let (p,a)=SEATS[seat];
-+    let (s,c)=a.sin_cos();
-+    let forward=m.female_fwd;
-+    (Vec3::new(p.x+c*m.female_right-s*forward,p.y+s*m.female_right+c*forward,p.z+m.female_dz),
++    let p=male_anchor(seat,floor,dz); let a=SEATS[seat].1;
++    let (sin,cos)=a.sin_cos();
++    (Vec3::new(p.x+cos*m.female_right-sin*m.female_fwd,p.y+sin*m.female_right+cos*m.female_fwd,p.z+m.female_dz),
 +        (a+m.female_dyaw_deg.to_radians()+std::f32::consts::PI).rem_euclid(std::f32::consts::TAU)-std::f32::consts::PI)
 +}
 +// VISF: booth standing center = floor + 0.965; actual cushion is used only
@@ -1148,7 +1149,7 @@
 +#[derive(Clone,Copy)]
 +struct Scene { male:Vec3,female:Vec3,yaw:f32,male_yaw:f32,female_yaw:f32 }
 +fn native_scene(seat:usize,floor:f32,surface:f32,mover_m:Vec3,mover_f:Vec3,adjust:f32,male_local_yaw:f32,female_local_yaw:f32)->Option<Scene>{
-+    let (p,male_yaw)=SEATS[seat];
++    let (_,male_yaw)=SEATS[seat];
 +    if !male_local_yaw.is_finite()||!female_local_yaw.is_finite(){return None}
 +    let yaw=male_yaw-male_local_yaw;
 +    let female_yaw=yaw+female_local_yaw;
@@ -1156,16 +1157,12 @@
 +    if !finite(mover_m)||!finite(mover_f)||!floor.is_finite()||!surface.is_finite()||!adjust.is_finite() {return None}
 +    if mover_m.x.hypot(mover_m.y)>3.0||mover_f.x.hypot(mover_f.y)>3.0||mover_m.z.abs()>2.0||mover_f.z.abs()>2.0{return None}
 +    let rm=world_offset(mover_m,yaw);let rf=world_offset(mover_f,yaw);
-+    // Initial mover is used only for the relative horizontal placement, rotation
-+    // and height difference. Absolute authored Z must not elevate the sitter.
-+    // Start the sitter at the measured cushion target and use ordinary task
-+    // playback (no native scene origin / extraction and no kinematic override).
-+    let male=Vec3::new(p.x,p.y,surface+adjust.clamp(-0.6,0.6));
-+    let female=plus(male,Vec3::new(rf.x-rm.x,rf.y-rm.y,rf.z-rm.z));
-+    if !finite(male)||!finite(female)
-+        || (female.x-male.x).hypot(female.y-male.y)>2.0
-+        || male.z<floor-0.15||male.z>floor+1.15
-+        || female.z<floor-0.15||female.z>floor+1.85{return None}
++    // Use BBC's standing-root convention for both roles. Retain the native
++    // horizontal difference/heading; animated poses supply their own vertical offset.
++    let male=male_anchor(seat,floor,adjust.clamp(-0.25,0.25));
++    let female=plus(male,Vec3::new(rf.x-rm.x,rf.y-rm.y,0.0));
++    if !finite(male)||!finite(female) || (female.x-male.x).hypot(female.y-male.y)>2.0
++        || male.z<floor+0.65||male.z>floor+1.25{return None}
 +    Some(Scene{male,female,yaw,male_yaw,female_yaw})
 +}
 +fn key(p:usize)->Option<u64>{
@@ -1186,10 +1183,10 @@
 +    fn ready(&self)->bool { self.same() && !is_ped_dead_or_dying(self.p) && ped_current_vehicle(self.p).is_none() }
 +    fn at(&self,pos:Vec3,r:f32)->bool {self.ready() && entity_world_pos(self.p).is_some_and(|p|near(p,pos,r))}
 +}
-+pub struct Pair { f:Actor, m:Actor, seat:usize, i:usize, male_dz:f32, joh_height:f32, scene:Option<Scene>, moved:bool, sampled:bool }
++pub struct Pair { f:Actor, m:Actor, seat:usize, i:usize, male_dz:f32, joh_height:f32, scene:Option<Scene>, moved:bool, sampled:bool, locked:bool }
 +impl Pair {
 +    pub fn find(p:usize,i:usize)->Result<Self,&'static str>{
-+        if !check_bytes_or_hooked(base()+RVA_SET_ENTITY_COORDS,ENTRY_SET_ENTITY_COORDS){return Err("position API unavailable")}
++        if !crate::pose_lock::ready(){return Err("BBC-style position lock unavailable")}
 +        let f=Actor::capture(p).ok_or("player unavailable")?;
 +        let mut candidates=Vec::new();
 +        let mut occupied=[false;2];
@@ -1206,76 +1203,44 @@
 +        let seat=(0..2).filter(|&j|!occupied[j] && near(f.origin,SEATS[j].0,4.0) && near(m.origin,SEATS[j].0,7.0))
 +            .min_by(|&a,&b|{let dist=|k:usize| (SEATS[k].0.x-f.origin.x).hypot(SEATS[k].0.y-f.origin.y);dist(a).total_cmp(&dist(b))})
 +            .ok_or("stand near an empty upstairs Jack of Hearts VIP seat")?;
-+        Ok(Self{f,m,seat,i,male_dz:crate::config::seat_height(),joh_height:crate::config::joh_height(),scene:None,moved:false,sampled:false})
++        Ok(Self{f,m,seat,i,male_dz:crate::config::seat_height(),joh_height:crate::config::joh_height(),scene:None,moved:false,sampled:false,locked:false})
 +    }
 +    pub fn valid(&self)->bool {
 +        if self.moved {
-+            if let Some(scene)=self.scene {
-+                let in_bounds=|actor:Actor,anchor:Vec3| actor.ready() && entity_world_pos(actor.p).is_some_and(|p|
-+                    (p.z-anchor.z).abs()<=0.85 && (p.x-anchor.x).hypot(p.y-anchor.y)<=2.0);
-+                in_bounds(self.f,scene.female)&&in_bounds(self.m,scene.male)
-+                    && entity_world_pos(self.m.p).is_some_and(|p|(p.z-scene.male.z).abs()<=0.65)
-+            } else { let target=male_anchor(self.seat,self.male_dz);
-+                self.f.at(aligned(self.i,self.seat).0,1.6) && self.m.at(target,1.6)
-+                    && entity_world_pos(self.m.p).is_some_and(|p|(p.z-target.z).abs()<=0.65) }
-+        }
-+        else {self.f.at(self.f.origin,1.5) && self.m.at(self.m.origin,1.5)}
++            self.scene.is_some_and(|scene| self.f.at(scene.female,1.6) && self.m.at(scene.male,1.6))
++        } else {self.f.at(self.f.origin,1.5) && self.m.at(self.m.origin,1.5)}
 +    }
 +    pub unsafe fn play(&mut self,dh:u32,cf:u32)->bool{
-+        let mv=&LAP_DANCE_MOVES[self.i];
-+        let cm=joaat32(mv.clip_male);
++        let mv=&LAP_DANCE_MOVES[self.i]; let cm=joaat32(mv.clip_male);
 +        let (duration,flags) = if mv.duration_ms == 0 { (-1,1) } else { (mv.duration_ms as i32,0) };
-+        if !self.valid() || !is_valid_ptr(unsafe{get_anim_clip_locked(dh,cm)}) || !is_valid_ptr(unsafe{get_anim_clip_locked(dh,cf)}) {return false}
-+        let (_,a)=SEATS[self.seat]; let p=male_anchor(self.seat,self.male_dz); let (q,b)=aligned(self.i,self.seat);
-+        let mut busy=false;
-+        for_each_live_ped(self.f.p,|ped,pos,_|{if ped!=self.m.p && near(pos,p,1.35){busy=true}});
-+        if busy {sdk::log("Jason: seat occupied");return false}
-+        if !check_bytes_or_hooked(base()+RVA_CLEAR_PED_TASKS_IMM_REAL,ENTRY_CLEAR_PED_TASKS_IMM_REAL) {
-+            sdk::log("Jason: task reset API unavailable");return false
-+        }
-+        if mv.source_joh {
-+            if !check_bytes_or_hooked(base()+RVA_CLIP_GET_INITIAL_TRANSFORM,ENTRY_CLIP_GET_INITIAL_TRANSFORM){
-+                sdk::log("Jason: native mover API unavailable; no actors moved");return false
-+            }
++        if !self.valid() || !crate::pose_lock::ready() || !is_valid_ptr(unsafe{get_anim_clip_locked(dh,cm)}) || !is_valid_ptr(unsafe{get_anim_clip_locked(dh,cf)}) {return false}
++        let (floor,cushion)=scene_floor(self.seat);
++        let scene=if mv.source_joh {
++            if !check_bytes_or_hooked(base()+RVA_CLIP_GET_INITIAL_TRANSFORM,ENTRY_CLIP_GET_INITIAL_TRANSFORM){return false}
 +            let Some((mm,my))= (unsafe {clip_initial_mover_locked(get_anim_clip_locked(dh,cm))}) else{return false};
 +            let Some((mf,fy))= (unsafe {clip_initial_mover_locked(get_anim_clip_locked(dh,cf))}) else{return false};
-+            let (floor,cushion)=scene_floor(self.seat);
-+            let Some(scene)=native_scene(self.seat,floor,cushion,mm,mf,self.joh_height,my,fy) else{
-+                sdk::log(&format!("Jason: rejected out-of-range mover positions: male=({:.3},{:.3},{:.3}) female=({:.3},{:.3},{:.3}) floor={floor:.3}",mm.x,mm.y,mm.z,mf.x,mf.y,mf.z));return false
-+            };
-+            let mut occupied=false;
-+            for_each_live_ped(self.f.p,|ped,pos,_|{if ped!=self.m.p&&(near(pos,scene.male,0.9)||near(pos,scene.female,0.9)){occupied=true}});
-+            if occupied{return false}
-+            if unsafe{entity_to_ref16_locked(self.m.p)}.is_none()||unsafe{entity_to_ref16_locked(self.f.p)}.is_none(){return false}
-+            // Flush prior locomotion/seating before setting coordinates. VISF's
-+            // paired playback uses ordinary tasks, not the pole origin path.
-+            if !unsafe{clear_ped_tasks_immediately_real_locked(self.m.p,true)} ||
-+               !unsafe{clear_ped_tasks_immediately_real_locked(self.f.p,true)} {return false}
-+            self.moved=true;self.scene=Some(scene);
-+            sdk::log(&format!("JOH seat anchor floor={floor:.3} cushion={cushion:.3} male_start=({:.3},{:.3},{:.3}) female_start=({:.3},{:.3},{:.3}) mover_z=({:.3},{:.3})",scene.male.x,scene.male.y,scene.male.z,scene.female.x,scene.female.y,scene.female.z,mm.z,mf.z));
-+            unsafe{
-+                set_entity_coords_locked(self.m.p,scene.male,scene.male_yaw);
-+                set_entity_coords_locked(self.f.p,scene.female,scene.female_yaw);
-+                if task_scripted_anim_locked(self.m.p,dh,cm,duration,flags,0,0.28,0.35).is_none()||
-+                   task_scripted_anim_locked(self.f.p,dh,cf,duration,flags,0,0.28,0.35).is_none(){
-+                    self.end(dh,cf);return false
-+                }
-+            }
-+        }else{
-+            unsafe {
-+                if entity_to_ref16_locked(self.m.p).is_none() || entity_to_ref16_locked(self.f.p).is_none(){return false}
-+                if !clear_ped_tasks_immediately_real_locked(self.m.p,true) ||
-+                   !clear_ped_tasks_immediately_real_locked(self.f.p,true) {return false}
-+                self.moved=true;
-+                set_entity_coords_locked(self.m.p,p,a);
-+                set_entity_coords_locked(self.f.p,q,b);
-+                if task_scripted_anim_locked(self.m.p,dh,cm,duration,flags,0,0.28,0.35).is_none() ||
-+                   task_scripted_anim_locked(self.f.p,dh,cf,duration,flags,0,0.28,0.35).is_none() {
-+                    self.end(dh,cf); return false
-+                }
-+            }
++            let Some(scene)=native_scene(self.seat,floor,cushion,mm,mf,self.joh_height,my,fy) else{return false};
++            scene
++        } else {
++            let male=male_anchor(self.seat,floor,self.male_dz);
++            let (female,female_yaw)=aligned(self.i,self.seat,floor,self.male_dz);
++            Scene{male,female,yaw:SEATS[self.seat].1,male_yaw:SEATS[self.seat].1,female_yaw}
++        };
++        let mut occupied=false;
++        for_each_live_ped(self.f.p,|ped,pos,_|{if ped!=self.m.p&&(near(pos,scene.male,0.9)||near(pos,scene.female,0.9)){occupied=true}});
++        if occupied || unsafe{entity_to_ref16_locked(self.m.p)}.is_none() || unsafe{entity_to_ref16_locked(self.f.p)}.is_none(){return false}
++        // BBC clears primary tasks gracefully, disables collision, sets the world
++        // transform, freezes physics, and guards subsequent engine position writes.
++        if !unsafe{crate::pose_lock::clear_primary(self.m.p)} || !unsafe{crate::pose_lock::clear_primary(self.f.p)} {return false}
++        self.scene=Some(scene); self.moved=true;
++        if !unsafe{crate::pose_lock::acquire(self.m.p,self.m.handle,scene.male,scene.male_yaw,self.f.p,self.f.handle,scene.female,scene.female_yaw)} {
++            self.moved=false; self.scene=None; return false;
 +        }
-+        sdk::log(&format!("Jason: both roles dispatched, booth {}, move {}, scene height adjustment={:.2}, male start z={:.3}, source_joh={}, duration_ms={}",self.seat+1,self.i+1,if mv.source_joh {self.joh_height}else{self.male_dz},self.scene.map(|s|s.male.z).unwrap_or(p.z),mv.source_joh,mv.duration_ms));
++        self.locked=true;
++        sdk::log(&format!("BBC-style pair lock: floor={floor:.3} cushion={cushion:.3} male_root={:.3} female_root={:.3} booth={} move={}",scene.male.z,scene.female.z,self.seat+1,self.i+1));
++        if unsafe{task_scripted_anim_locked(self.f.p,dh,cf,duration,flags,0,0.28,0.35)}.is_none() || unsafe{task_scripted_anim_locked(self.m.p,dh,cm,duration,flags,0,0.28,0.35)}.is_none(){
++            unsafe{self.end(dh,cf)};return false;
++        }
 +        true
 +    }
 +    pub fn sample(&mut self, elapsed:u64) {
@@ -1283,7 +1248,7 @@
 +        self.sampled=true;
 +        if !self.m.same() || !self.f.same() {return}
 +        if let (Some(m),Some(f))=(entity_world_pos(self.m.p),entity_world_pos(self.f.p)) {
-+            let target=self.scene.map(|s|s.male.z).unwrap_or(male_anchor(self.seat,self.male_dz).z);
++            let target=self.scene.map(|s|s.male.z).unwrap_or(male_anchor(self.seat,FLOOR_Z,self.male_dz).z);
 +            sdk::log(&format!("Jason seat sample: move={} target_z={target:.3} actual_z={:.3} delta={:.3} dancer_z={:.3}",self.i+1,m.z,m.z-target,f.z));
 +        }
 +    }
@@ -1292,14 +1257,19 @@
 +        if !self.moved {return}
 +        self.moved=false;
 +        let cm=joaat32(LAP_DANCE_MOVES[self.i].clip_male);
-+        let (f,m)=self.scene.take().map(|s|(s.female,s.male)).unwrap_or((aligned(self.i,self.seat).0,male_anchor(self.seat,self.male_dz)));
-+        for (actor,clip,anchor) in [(self.f,cf,f),(self.m,cm,m)] {
++        let scene=self.scene.take();
++        // Always release the guard even if actor identity was lost. Never touch a reused ped.
++        crate::pose_lock::clear_guards();
++        for (actor,clip,anchor) in [(self.f,cf,scene.map(|s|s.female)),(self.m,cm,scene.map(|s|s.male))] {
 +            if !actor.same(){continue}
-+            unsafe{stop_anim_task_locked(actor.p,dh,clip,0.30);}
-+            if actor.ready() && entity_world_pos(actor.p).is_some_and(|p|(p.x-anchor.x).hypot(p.y-anchor.y)<3.0&&(p.z-anchor.z).abs()<4.0) && local_player_ped()==Some(self.f.p) {
++            unsafe{stop_anim_task_locked(actor.p,dh,clip,-4.0); crate::pose_lock::clear_primary(actor.p);}
++            if actor.ready() && anchor.is_some_and(|a|entity_world_pos(actor.p).is_some_and(|p|(p.x-a.x).hypot(p.y-a.y)<3.0&&(p.z-a.z).abs()<4.0)) && local_player_ped()==Some(self.f.p) {
 +                unsafe{set_entity_coords_locked(actor.p,actor.origin,actor.yaw);}
 +            }
++            if self.locked {unsafe{crate::pose_lock::unfreeze(actor.p)}}
 +        }
++        self.locked=false;
++        sdk::log("BBC-style pair lock released");
 +    }
 +}
 +#[cfg(test)]
@@ -1325,12 +1295,12 @@
 +        assert!(!near(p,Vec3::new(p.x,p.y,p.z-3.0),6.0));
 +        assert!(!near(p,SEATS[1].0,4.0));
 +    }
-+    #[test] fn male_height_independent(){
++    #[test] fn bbc_floor_root_and_offsets(){
 +        for (seat,(base,_)) in SEATS.iter().enumerate(){
-+            let p=male_anchor(seat,-0.45);
-+            assert!((p.z-base.z+0.45).abs()<0.001);
++            let p=male_anchor(seat,5.62,0.0);
++            assert!((p.z-6.585).abs()<0.001);
 +            assert_eq!(p.x,base.x); assert_eq!(p.y,base.y);
-+            assert_eq!(aligned(0,seat).0.z,base.z+LAP_DANCE_MOVES[0].female_dz);
++            assert!((aligned(0,seat,5.62,0.0).0.z-p.z-LAP_DANCE_MOVES[0].female_dz).abs()<0.001);
 +        }
 +    }
 +    #[test] fn joh_variants_keep_legacy_order_and_match_catalog_duration(){
@@ -1340,15 +1310,15 @@
 +        assert!(joh.iter().all(|m| m.source_joh));
 +        assert_eq!(joh.iter().map(|m|m.duration_ms).collect::<Vec<_>>(), vec![0,6600,15967,0,13667,10267,13800,6700,18233,12333,9300,10633,13633,11300,10000,12567,10133,8833]);
 +    }
-+    #[test] fn cushion_anchor_ignores_absolute_mover_height(){
++    #[test] fn common_root_ignores_absolute_mover_height(){
 +        let m=Vec3::new(0.1,-0.2,0.8);
 +        let f=Vec3::new(0.1,0.4,0.9);
 +        let scene=native_scene(0,5.62,6.12,m,f,0.0,0.0,0.0).unwrap();
 +        assert!((scene.male.x-SEATS[0].0.x).abs()<0.001);
 +        assert!((scene.male.y-SEATS[0].0.y).abs()<0.001);
-+        assert!((scene.male.z-6.12).abs()<0.001);
++        assert!((scene.male.z-6.585).abs()<0.001);
 +        assert!(((scene.female.x-scene.male.x).hypot(scene.female.y-scene.male.y)-0.6).abs()<0.001);
-+        assert!((scene.female.z-scene.male.z-0.1).abs()<0.001);
++        assert!((scene.female.z-scene.male.z).abs()<0.001);
 +        let shifted=native_scene(0,5.62,6.12,Vec3::new(0.1,-0.2,0.2),Vec3::new(0.1,0.4,0.3),0.0,0.0,0.0).unwrap();
 +        assert!((shifted.male.z-scene.male.z).abs()<0.001);
 +        assert!((shifted.female.z-scene.female.z).abs()<0.001);
@@ -1366,7 +1336,7 @@
 +    }
 +    #[test] fn booth_transforms(){
 +        for seat in 0..2 {for i in 0..LAP_DANCE_MOVES.len() {
-+            let (f,yaw)=aligned(i,seat);
++            let (f,yaw)=aligned(i,seat,FLOOR_Z,0.0);
 +            assert!(near(f,SEATS[seat].0,0.8) && yaw.is_finite());
 +        }}
 +    }
@@ -1376,7 +1346,14 @@
  mod catalog;
  mod config;
  mod detour;
-@@ -21,7 +291,6 @@
+@@ -15,13 +255,13 @@
+ mod math;
+ mod panim_driver;
+ mod prompt;
++mod pose_lock;
+ mod rva;
+ mod sdk;
+ mod tab_pill;
  mod wheel;
  
  use std::cell::Cell;
@@ -1384,7 +1361,7 @@
  use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
  use std::sync::{Mutex, OnceLock};
  use std::time::Instant;
-@@ -31,23 +300,18 @@
+@@ -31,23 +271,18 @@
  use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_A, VK_D, VK_S, VK_W};
  use windows_sys::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId};
  
@@ -1410,7 +1387,7 @@
  
  thread_local! {
      static IN_TICK: Cell<bool> = const { Cell::new(false) };
-@@ -148,385 +412,238 @@
+@@ -148,385 +383,238 @@
      clip_name: &'static str,
      label: &'static str,
      looping: bool,
@@ -2013,7 +1990,7 @@
          }
      } else {
          unsafe { prompt::update_locked(false, "", false, "", false) };
-@@ -563,6 +680,19 @@
+@@ -563,6 +651,19 @@
                  IN_TICK.with(|c| c.set(false));
              }
          }
@@ -2033,7 +2010,7 @@
      }
  
      let orig = ORIG_UNLOCK.load(Ordering::Acquire);
-@@ -576,7 +706,7 @@
+@@ -576,7 +677,7 @@
  // Pause Menu -> Mod Settings -> "Lucia Emotes" Registration
  // ============================================================================
  
@@ -2042,7 +2019,7 @@
  
  extern "C" fn cb_enabled_get() -> bool {
      config::enabled()
-@@ -586,30 +716,6 @@
+@@ -586,30 +687,6 @@
      config::save();
  }
  
@@ -2073,7 +2050,7 @@
  extern "C" fn cb_move_cancel_get() -> bool {
      config::move_to_cancel()
  }
-@@ -618,77 +724,32 @@
+@@ -618,77 +695,32 @@
      config::save();
  }
  
@@ -2166,19 +2143,19 @@
 -        cb_reload_set,
 -    );
 +    if !sdk::has_mod_settings_sdk() { return; }
-+    sdk::register_choice(GROUP, "briana_emotes.joh_height", "JOH scene height", "Cushion-relative height adjustment for JOH; applies next scene.", cb_joh_height_values, cb_joh_height_get, cb_joh_height_set);
-+    sdk::register_choice(GROUP, "briana_emotes.seat_height", "Jason seat height", "Legacy paired routines only; applies to next scene.", cb_seat_values, cb_seat_get, cb_seat_set);
++    sdk::register_choice(GROUP, "briana_emotes.joh_height", "JOH scene height", "Floor-root height adjustment for JOH; applies next scene.", cb_joh_height_values, cb_joh_height_get, cb_joh_height_set);
++    sdk::register_choice(GROUP, "briana_emotes.seat_height", "Jason seat height", "Legacy pair root adjustment from BBC floor anchor; applies to next scene.", cb_seat_values, cb_seat_get, cb_seat_set);
 +    sdk::register_switch(GROUP, "briana_emotes.enabled", "Enable Dance Tab", "Adds DANCE to the female protagonist radial wheel.", cb_enabled_get, cb_enabled_set);
 +    sdk::register_switch(GROUP, "briana_emotes.move_to_cancel", "Move to Cancel Dance", "Stop the dance on movement.", cb_move_cancel_get, cb_move_cancel_set);
  }
  
  // ============================================================================
-@@ -704,17 +765,18 @@
+@@ -704,17 +736,18 @@
      rva::BASE.store(base_addr, Ordering::Release);
      let has_sdk = sdk::init(tls_index);
      sdk::log(&format!(
 -        "lucia_emotes: v0.1.1 initializing (base={base_addr:#x}, tls_index={tls_index}, bbc_sdk={has_sdk}, data_dir={})",
-+        "briana_emotes: v0.2.6 recovery initializing (base={base_addr:#x}, tls_index={tls_index}, bbc_sdk={has_sdk}, data_dir={})",
++        "briana_emotes: v0.2.7 recovery initializing (base={base_addr:#x}, tls_index={tls_index}, bbc_sdk={has_sdk}, data_dir={})",
          sdk::data_dir().display()
      ));
  
@@ -2195,18 +2172,21 @@
  
      let mut placed = 0usize;
      match unsafe {
-@@ -728,20 +790,16 @@
+@@ -728,20 +761,17 @@
      } {
          Ok(mode) => {
              placed += 1;
 -            sdk::log(&format!("lucia_emotes: hooked Unlock +{RVA_UNLOCK:#010x} ({mode})"));
 -        }
 -        Err(e) => sdk::log(&format!("lucia_emotes: FAILED Unlock: {e}")),
+-    }
+-
 +            sdk::log(&format!("briana_emotes: hooked Unlock +{RVA_UNLOCK:#010x} ({mode})"));
 +        }
 +        Err(e) => sdk::log(&format!("briana_emotes: FAILED Unlock: {e}")),
-     }
- 
++    }
++
++    placed += pose_lock::install(base_addr);
      placed += wheel::install(base_addr);
      icons::install(base_addr);
 -    if face::install(base_addr) {
@@ -2220,6 +2200,76 @@
 +        "briana_emotes: ready ({placed} core hooks placed, catalogue references (solo and paired), female protagonist only)"
      ));
  }
+--- /dev/null
++++ b/mods/lucia-emotes/src/pose_lock.rs
+@@ -0,0 +1,67 @@
++//! Paired pose stabilization, following the BBC/VISF physics-lock contract.
++//! Guard only the two currently owned actors; all other writes are forwarded.
++use std::sync::atomic::{AtomicBool,AtomicU32,AtomicUsize,Ordering};
++use crate::{detour,math::Vec3,rva::*,sdk};
++const MATRIX:usize=0x0506_E300;
++const MATRIX_ENTRY:&[u8]=&[0x41,0x56,0x56,0x57,0x55,0x53,0x48,0x83,0xEC,0x30];
++const POSITION:usize=0x052A_E150;
++const POSITION_ENTRY:&[u8]=&[0x41,0x57,0x41,0x56,0x41,0x55,0x41,0x54,0x56,0x57,0x55,0x53,0x48,0x83,0xEC,0x58];
++const COLLISION:usize=0x0208_33E0;
++const COLLISION_ENTRY:&[u8]=&[0x56,0x57,0x55,0x53,0x48,0x83,0xEC,0x28];
++const CLEAR_PRIMARY:usize=0x044F_74C0;
++const CLEAR_ENTRY:&[u8]=&[0x41,0x56,0x56,0x57,0x55,0x53,0x48,0x83,0xEC,0x50,0x48,0x8B];
++static MATRIX_ORIG:AtomicUsize=AtomicUsize::new(0);
++static POSITION_ORIG:AtomicUsize=AtomicUsize::new(0);
++static READY:AtomicBool=AtomicBool::new(false);
++static PEDS:[AtomicUsize;2]=[AtomicUsize::new(0),AtomicUsize::new(0)];
++static HANDLES:[AtomicU32;2]=[AtomicU32::new(0),AtomicU32::new(0)];
++static BLOCKED:AtomicUsize=AtomicUsize::new(0);
++fn identity_matches(p:usize,h:u32)->bool {p!=0 && is_ped_live(p) && read_safe::<u32>(p+ENT_HANDLE_OFF)==Some(h)}
++fn guarded(p:usize)->bool {
++    if p==0{return false}
++    for i in 0..2 {if PEDS[i].load(Ordering::Acquire)==p && identity_matches(p,HANDLES[i].load(Ordering::Relaxed)) {return true}}
++    false
++}
++extern "win64" fn matrix_hook(p:usize,v:usize,phys:u8,bounds:u8,warp:u8){
++    if guarded(p){BLOCKED.fetch_add(1,Ordering::Relaxed);return}
++    let orig=MATRIX_ORIG.load(Ordering::Acquire);
++    if orig!=0 {let f:extern "win64" fn(usize,usize,u8,u8,u8)=unsafe{std::mem::transmute(orig)};f(p,v,phys,bounds,warp);}
++}
++extern "win64" fn position_hook(p:usize,v:usize,phys:u8,bounds:u8,warp:u8){
++    if guarded(p){BLOCKED.fetch_add(1,Ordering::Relaxed);return}
++    let orig=POSITION_ORIG.load(Ordering::Acquire);
++    if orig!=0 {let f:extern "win64" fn(usize,usize,u8,u8,u8)=unsafe{std::mem::transmute(orig)};f(p,v,phys,bounds,warp);}
++}
++pub fn install(b:usize)->usize {
++    let required=[(COLLISION,COLLISION_ENTRY),(CLEAR_PRIMARY,CLEAR_ENTRY),(RVA_FREEZE_ENTITY,ENTRY_FREEZE_ENTITY),(RVA_SET_ENTITY_COORDS,ENTRY_SET_ENTITY_COORDS)];
++    if !required.iter().all(|(r,e)|check_bytes_or_hooked(b+*r,e)){sdk::log("pair lock: native signatures unavailable");return 0}
++    let m=unsafe{detour::detour_or_chain(b+MATRIX,MATRIX_ENTRY,&[],matrix_hook as *const () as usize,&MATRIX_ORIG)};
++    let p=unsafe{detour::detour_or_chain(b+POSITION,POSITION_ENTRY,&[],position_hook as *const () as usize,&POSITION_ORIG)};
++    let ok=m.is_ok()&&p.is_ok();READY.store(ok,Ordering::Release);
++    sdk::log(&format!("pair lock: matrix={m:?} position={p:?} ready={ok}"));
++    usize::from(m.is_ok())+usize::from(p.is_ok())
++}
++pub fn ready()->bool {READY.load(Ordering::Acquire)}
++pub unsafe fn clear_primary(p:usize)->bool {
++    if !ready() || !is_ped_live(p){return false}
++    let Some(r)=(unsafe{entity_to_ref16_locked(p)}) else{return false};
++    let f:unsafe extern "win64" fn(*const EntityRef16,u8,u8,u8,u8)=unsafe{std::mem::transmute(base()+CLEAR_PRIMARY)};
++    unsafe{f(&r,1,1,1,1)};true
++}
++unsafe fn collision(p:usize,on:bool){
++    if !is_ped_live(p){return}
++    let f:unsafe extern "system" fn(usize,u8,u8,u8)=unsafe{std::mem::transmute(base()+COLLISION)};
++    unsafe{f(p,u8::from(on),0,1)};
++}
++pub unsafe fn acquire(m:usize,mh:u32,mp:Vec3,my:f32,f:usize,fh:u32,fp:Vec3,fy:f32)->bool{
++    if !ready() || m==f || !identity_matches(m,mh) || !identity_matches(f,fh) || !is_valid_ptr(thread_block()) || PEDS.iter().any(|p|p.load(Ordering::Acquire)!=0){return false}
++    if unsafe{entity_to_ref16_locked(m)}.is_none() || unsafe{entity_to_ref16_locked(f)}.is_none(){return false}
++    BLOCKED.store(0,Ordering::Relaxed);
++    for (i,(p,h,pos,yaw)) in [(m,mh,mp,my),(f,fh,fp,fy)].into_iter().enumerate(){
++        unsafe{collision(p,false);set_entity_coords_locked(p,pos,yaw);freeze_entity_locked(p,true);}
++        HANDLES[i].store(h,Ordering::Relaxed);PEDS[i].store(p,Ordering::Release);
++    }
++    true
++}
++pub fn clear_guards(){for p in &PEDS {p.store(0,Ordering::Release);} sdk::log(&format!("pair lock: blocked writes={}",BLOCKED.swap(0,Ordering::Relaxed)));}
++pub unsafe fn unfreeze(p:usize){unsafe{freeze_entity_locked(p,false);collision(p,true);}}
 --- a/mods/lucia-emotes/src/rva.rs
 +++ b/mods/lucia-emotes/src/rva.rs
 @@ -292,26 +292,14 @@
