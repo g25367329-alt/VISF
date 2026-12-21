@@ -1,0 +1,85 @@
+name: Briana Complete 0.7.66 Preview
+on:
+  push:
+    branches: [briana-complete-public-v8]
+    paths:
+      - '.github/workflows/briana-bbc-0766.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: fxceless/bbc-mods
+          ref: f72ad05eb9b66eb57c8e9fc3560559bdf5ba0972
+          path: upstream
+          persist-credentials: false
+      - name: Apply exact reviewed port
+        shell: bash
+        working-directory: upstream
+        run: |
+          set -euo pipefail
+          echo 'cec48ea9d807cb0c9c2aaa21c9a7caa60f7337d7de96758c14c4d158886235a3  ../patches/briana-bbc-0.7.66.patch' | sha256sum -c
+          git apply --check ../patches/briana-bbc-0.7.66.patch
+          git apply --index ../patches/briana-bbc-0.7.66.patch
+          git diff --cached --check
+          git diff --cached --exit-code -- mods/intimacy mods/undress-wardrobe/src/wardrobe/saved_outfits.rs mods/undress-wardrobe/src/wardrobe/wear_retry.rs
+      - name: Test and build Windows x64 release
+        shell: pwsh
+        working-directory: upstream
+        env:
+          CARGO_TARGET_DIR: ${{ runner.temp }}/briana-target
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          rustup toolchain install 1.100.1 --profile minimal
+          foreach ($manifest in @('Cargo.toml','mods/undress-wardrobe/Cargo.toml','mods/salon-plus/Cargo.toml','mods/intimacy/Cargo.toml','payload/Cargo.toml')) {
+            cargo +1.100.1 test --target x86_64-pc-windows-msvc --lib --manifest-path $manifest
+          }
+          cargo +1.100.1 build --release --target x86_64-pc-windows-msvc --manifest-path payload/Cargo.toml
+          cargo +1.100.1 build --release --target x86_64-pc-windows-msvc --manifest-path mods/salon-plus/Cargo.toml
+          python ../Briana/package-0.7.66.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Briana-Complete-BBC-0.7.66-Verified
+          path: dist/*
+          if-no-files-found: error
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    if: github.ref == 'refs/heads/briana-complete-public-v8'
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: Briana-Complete-BBC-0.7.66-Verified
+          path: dist
+      - name: Publish new prerelease without replacing v8
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          (cd dist && sha256sum -c SHA256SUMS.txt)
+          tag=briana-complete-bbc-0.7.66-preview
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release already exists; refusing to overwrite it." >&2
+            exit 1
+          fi
+          gh release create "$tag" dist/*.zip dist/SHA256SUMS.txt \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false \
+            --title "Briana Complete | BBC Mods 0.7.66 | Windows x64 Preview" \
+            --notes-file Briana/RELEASE-NOTES-0.7.66.md
+          gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json url,isPrerelease,assets

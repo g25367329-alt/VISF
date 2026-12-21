@@ -1,0 +1,1292 @@
+diff --git a/mods/salon-plus/src/clothing.rs b/mods/salon-plus/src/clothing.rs
+index e732269..cd5e561 100644
+--- a/mods/salon-plus/src/clothing.rs
++++ b/mods/salon-plus/src/clothing.rs
+@@ -213,6 +213,8 @@ fn unpack_world_pos(ped: usize) -> Option<[f32; 3]> {
+ /// so grooming restores inside Safehouse Wardrobe update both the real player ped AND preview ped.
+ pub fn target_peds_for_protag(player_ped: usize, protag: ProtagSlot) -> Vec<usize> {
+     let mut out = vec![player_ped];
++    // Never propagate Briana's cosmetics to nearby NPCs or another protagonist.
++    if protag == ProtagSlot::Briana { return out; }
+     let b = base();
+     if b == 0 {
+         return out;
+@@ -246,6 +248,7 @@ pub fn target_peds_for_protag(player_ped: usize, protag: ProtagSlot) -> Vec<usiz
+         let Some(k) = ped_model_key(ped) else { continue };
+         let same_rig = match protag {
+             ProtagSlot::Jason => k == JASON_MODEL_KEY,
++            ProtagSlot::Briana => false,
+             ProtagSlot::Lucia | ProtagSlot::Mandy | ProtagSlot::Vicky => {
+                 matches!(k, LUCIA_MODEL_KEY | MANDY_MODEL_KEY | VICKI_MODEL_KEY)
+             }
+@@ -253,6 +256,8 @@ pub fn target_peds_for_protag(player_ped: usize, protag: ProtagSlot) -> Vec<usiz
+         if !same_rig {
+             continue;
+         }
++        // Do not let another protagonist's cosmetics overwrite the cs_briana head's grooming.
++        if worn(ped).iter().any(|w| w.item == 0x711c_e662) { continue; }
+         let near = match (p0, unpack_world_pos(ped)) {
+             (Some(a), Some(b)) => {
+                 let dx = a[0] - b[0];
+diff --git a/mods/salon-plus/src/persist.rs b/mods/salon-plus/src/persist.rs
+index 4cd94a8..c46d3e3 100644
+--- a/mods/salon-plus/src/persist.rs
++++ b/mods/salon-plus/src/persist.rs
+@@ -89,7 +89,7 @@ struct ProtagPersist {
+ }
+ 
+ struct PersistState {
+-    per_protag: [ProtagPersist; 4],
++    per_protag: [ProtagPersist; 5],
+     seen_prompts: HashSet<(u32, u32)>,
+     loaded_ini: bool,
+ }
+@@ -104,6 +104,7 @@ fn with_state<R>(f: impl FnOnce(&mut PersistState) -> R) -> R {
+             ProtagPersist::default(),
+             ProtagPersist::default(),
+             ProtagPersist::default(),
++            ProtagPersist::default(),
+         ],
+         seen_prompts: HashSet::new(),
+         loaded_ini: false,
+@@ -160,6 +161,7 @@ pub fn load_ini() {
+                 "mandy" => Some(ProtagSlot::Mandy),
+                 "vicky" => Some(ProtagSlot::Vicky),
+                 "jason" => Some(ProtagSlot::Jason),
++                "briana" => Some(ProtagSlot::Briana),
+                 _ => None,
+             };
+             let Some(slot_id) = protag else { continue };
+diff --git a/mods/salon-plus/src/rva.rs b/mods/salon-plus/src/rva.rs
+index badefda..cf764dd 100644
+--- a/mods/salon-plus/src/rva.rs
++++ b/mods/salon-plus/src/rva.rs
+@@ -198,14 +198,16 @@ pub enum ProtagSlot {
+     Mandy = 1,
+     Vicky = 2,
+     Jason = 3,
++    Briana = 4,
+ }
+ 
+ impl ProtagSlot {
+-    pub const ALL: [ProtagSlot; 4] = [
++    pub const ALL: [ProtagSlot; 5] = [
+         ProtagSlot::Lucia,
+         ProtagSlot::Mandy,
+         ProtagSlot::Vicky,
+         ProtagSlot::Jason,
++        ProtagSlot::Briana,
+     ];
+ 
+     #[inline]
+@@ -220,6 +222,7 @@ impl ProtagSlot {
+             ProtagSlot::Mandy => "mandy",
+             ProtagSlot::Vicky => "vicky",
+             ProtagSlot::Jason => "jason",
++            ProtagSlot::Briana => "briana",
+         }
+     }
+ }
+@@ -245,7 +248,10 @@ pub fn identify_protagonist(ped: usize, worn_items: &[u32]) -> Option<ProtagSlot
+         MANDY_MODEL_KEY => Some(ProtagSlot::Mandy),
+         VICKI_MODEL_KEY => Some(ProtagSlot::Vicky),
+         LUCIA_MODEL_KEY => {
+-            if worn_items.iter().any(|&it| it == MANDY_BODYUPPERS || it == MANDY_BODYLOWERS) {
++            // cs_briana shares the FR1 body with Mandy; identify her head first.
++            if worn_items.contains(&0x711c_e662) {
++                Some(ProtagSlot::Briana)
++            } else if worn_items.iter().any(|&it| it == MANDY_BODYUPPERS || it == MANDY_BODYLOWERS) {
+                 Some(ProtagSlot::Mandy)
+             } else if worn_items.iter().any(|&it| it == VICKI_BODYUPPERS || it == VICKI_BODYLOWERS) {
+                 Some(ProtagSlot::Vicky)
+diff --git a/mods/undress-wardrobe/src/swap/identity.rs b/mods/undress-wardrobe/src/swap/identity.rs
+new file mode 100644
+index 0000000..149bd28
+--- /dev/null
++++ b/mods/undress-wardrobe/src/swap/identity.rs
+@@ -0,0 +1,31 @@
++//! Name presentation only. The voice and all gameplay systems remain native.
++use super::settings;
++use std::sync::atomic::{AtomicBool, Ordering};
++
++static NAME_ON: AtomicBool = AtomicBool::new(true);
++
++fn name_gate() -> bool {
++    // When Jason is active, the female story slot must still be named Briana.
++    // Do not wait for its current ped/outfit to stream in.
++    NAME_ON.load(Ordering::Relaxed) && !settings::restore()
++        && settings::character(0).key == settings::BRIANA_KEY
++}
++
++pub(super) fn install(base: usize) {
++    use bbc_mods::switches::{Switch, register};
++    bbc_mods::pause_entries::set_briana_name_gate(name_gate);
++    register(Switch {
++        group: "Briana Identity", key: "briana.identity.name", label: "Briana interface name",
++        help: "Rename exact English/Russian character and duo labels in UI. Native voice unchanged. Restart after disabling to clear cached labels.",
++        get: || NAME_ON.load(Ordering::Relaxed),
++        set: |on| NAME_ON.store(on, Ordering::Relaxed),
++    });
++    match bbc_mods::pause_entries::install_briana_images(base) {
++        Ok(()) => super::log("identity v8: UI image loader installed (only explicit mappings)"),
++        Err(e) => super::log(&format!("identity v8: UI image loader unavailable: {e}")),
++    }
++    match bbc_mods::pause_entries::install_briana_name_resolver(base) {
++        Ok(()) => super::log("identity v8: cached UI name resolver installed; original voice unchanged"),
++        Err(e) => super::log(&format!("identity v8: cached UI resolver unavailable: {e}; plain lookup only; original voice unchanged")),
++    }
++}
+diff --git a/mods/undress-wardrobe/src/swap/mod.rs b/mods/undress-wardrobe/src/swap/mod.rs
+index 11abee6..560cda0 100644
+--- a/mods/undress-wardrobe/src/swap/mod.rs
++++ b/mods/undress-wardrobe/src/swap/mod.rs
+@@ -18,6 +18,7 @@ mod hook;
+ mod mem;
+ pub mod settings;
+ mod wears;
++mod identity;
+ 
+ use std::io::Write;
+ use std::sync::Mutex;
+@@ -55,7 +56,7 @@ const GROUP: &str = "Undress";
+ 
+ /// For Undress: the model key of the character Lucia plays as (0 = Lucia herself).
+ pub fn lucia_plays_as() -> u64 {
+-    settings::character(0).key
++    if settings::restore() { 0 } else { settings::character(0).key }
+ }
+ 
+ /// For Undress: put Lucia-as-Vicki on Vicki's look 0x738ab724 (her nude model's outfit) for this session.
+@@ -85,10 +86,6 @@ pub fn load_wardrobe_pack(pack: u8) {
+     wears::load_wardrobe_pack(pack);
+ }
+ 
+-fn names(lead: usize) -> Vec<String> {
+-    settings::roster(lead).iter().map(|c| c.name.to_string()).collect()
+-}
+-
+ pub fn install(base: usize) {
+     if !wears::code_ready(base) {
+         tracing::warn!("character swap: the game's code is not where this mod knows it (another game version?): mod off");
+@@ -102,19 +99,28 @@ pub fn install(base: usize) {
+         log(&format!("the hooks were NOT placed, the mod stays off: {e}"));
+         return;
+     }
++    identity::install(base);
+     use bbc_mods::switches::{Choice, register_choice};
+-    let help_lead = "Play as this character: their face, body and hair, with the lead's own moves, phone and missions. They wear the lead's clothes from the wardrobe and shops; Undress takes them off.";
+     register_choice(Choice {
+         group: GROUP,
+-        key: "swap.lucia",
+-        label: "Lucia plays as",
+-        help: help_lead,
+-        values: || names(0),
+-        get: || settings::character_index(0),
+-        set: |i| settings::set_character(0, i),
++        key: "swap.briana_look",
++        label: "Briana: native outfit",
++        help: "Select a native cs_briana outfit. Use after Briana has loaded; changes reset active wardrobe pins (saved outfit slots remain).",
++        values: || {
++            if settings::restore() || settings::character(0).key != settings::BRIANA_KEY || wears::status(0) != wears::READY {
++                return vec!["Briana: waiting for model".into()];
++            }
++            (0..wears::looks(0)).map(|i| format!("Native outfit {}", i + 1)).collect()
++        },
++        get: || if settings::character(0).key == settings::BRIANA_KEY {
++            settings::look(0).min(wears::looks(0).saturating_sub(1))
++        } else { 0 },
++        set: |i| {
++            if !settings::restore() && settings::character(0).key == settings::BRIANA_KEY && wears::status(0) == wears::READY && i < wears::looks(0) {
++                settings::set_look(0, i);
++            }
++        },
+     });
+-    // ELEVEN 12-07: only Lucia, Mandy and Vicki for now (the "Jason plays as" row is gone; Jason stays himself).
+-    settings::set_character(1, 0);
+     let _ = std::thread::Builder::new().name("character-swap".into()).spawn(|| {
+         loop {
+             std::thread::sleep(std::time::Duration::from_secs(1));
+@@ -123,6 +129,6 @@ pub fn install(base: usize) {
+             }
+         }
+     });
+-    log("Character Swap installed (engine: Protagonist Swap alpha 1.4)");
++    log("Duo roster installed: Jason + cs_briana (female engine slot); Mandy/Vicki wardrobe retained");
+     tracing::info!("character swap: installed (pause menu > Mod Settings > Character Swap)");
+ }
+diff --git a/mods/undress-wardrobe/src/swap/settings.rs b/mods/undress-wardrobe/src/swap/settings.rs
+index bf21d38..ad529fa 100644
+--- a/mods/undress-wardrobe/src/swap/settings.rs
++++ b/mods/undress-wardrobe/src/swap/settings.rs
+@@ -29,20 +29,16 @@ pub struct Character {
+ /// The leads: 0 Lucia, 1 Jason.
+ pub const LEADS: usize = 2;
+ 
++// Story character cs_briana, verified in VISE and ghst-trainer model catalogs.
++pub const BRIANA_KEY: u64 = 0x6a5a_1e6a_82d9_b48c;
++
++// Two playable slots are retained for engine/save compatibility. Only their public
++// identities are fixed; the original game's NPC and protagonist records stay intact.
+ const LUCIA_AS: &[Character] = &[
+-    // ELEVEN 12-07: "only switch to lucia mandy and vicki for now so only 3 options" (Bae-Luxe 0x83b2_f7d6_6155_d398,
+-    // Roxy 0x607d_06da_3e30_8a2c left out for now).
+-    Character { id: "lucia", name: "Lucia (herself)", key: 0 },
+-    Character { id: "mandy", name: "Mandy", key: 0x9546_0bfd_b390_7738 },
+-    Character { id: "vicki", name: "Vicki", key: 0x6307_3d1e_e4a0_783a },
++    Character { id: "briana", name: "Briana (cs_briana)", key: BRIANA_KEY },
+ ];
+ const JASON_AS: &[Character] = &[
+     Character { id: "jason", name: "Jason (himself)", key: 0 },
+-    Character { id: "cal", name: "Cal", key: 0x78b2_6fde_4636_0cd8 },
+-    Character { id: "boobie", name: "Boobie Ike", key: 0x1ac3_3233_2a7e_7c3f },
+-    Character { id: "drequan", name: "Dre'Quan", key: 0x7bec_e054_2858_499b },
+-    Character { id: "raul", name: "Raul", key: 0x0520_920f_df95_1443 },
+-    Character { id: "brian", name: "Brian Heder", key: 0xb691_2a80_ed6c_91a8 },
+ ];
+ 
+ /// The characters offered for a lead.
+@@ -50,7 +46,7 @@ pub fn roster(lead: usize) -> &'static [Character] {
+     if lead == 0 { LUCIA_AS } else { JASON_AS }
+ }
+ 
+-/// Both leads start as themselves; a character is chosen in the menu.
++/// Each engine slot has one fixed playable identity.
+ static CHARACTER: [AtomicUsize; LEADS] = [AtomicUsize::new(0), AtomicUsize::new(0)];
+ static LOOK: [AtomicUsize; LEADS] = [AtomicUsize::new(0), AtomicUsize::new(0)];
+ /// On unless the file says off: Lucia's 2 (the wardrobe's things go on, an outfit made for
+@@ -116,18 +112,18 @@ pub fn swapped(lead: usize) -> bool {
+ 
+ /// Whether the character a lead plays as is shown as that lead (the two swap places).
+ pub fn swap_places() -> bool {
+-    PLACES.load(Relaxed)
++    false // Never swap the story NPC with Lucia in duo mode.
+ }
+ 
+ const HEAD: &str = "\
+ ; Character Swap (pause menu > Mod Settings > Character Swap; engine from the Protagonist Swap mod). Read again while the game runs.
+ ; The menu sets all of these; its changes are written here.
+-; mod: on, or off (both leads as the game has them).
+-; lucia: lucia (herself), vicki, mandy, baelux, roxy.   lucia_look: that character's outfit, from 0.
++; mod: on (Briana and Jason), or off ONLY as manual recovery if needed.
++; Fixed playable roster: Briana (female slot), Jason (male slot). lucia_look: Briana outfit, from 0.
+ ; wardrobe: off (always the look above) or on (the game's wardrobe, barber and shops on Lucia).
+ ; jason_wardrobe: off or on, the same for Jason.
+-; jason: jason (himself), cal, boobie, drequan, raul, brian.   jason_look: that character's outfit, from 0.
+-; swap_places: on, the character a lead plays as is shown as that lead (no doubles in scenes); off, as the game has them.
++; jason: fixed to Jason. jason_look: retained for compatibility.
++; swap_places is always off; story NPC models are not swapped.
+ ; lucia_was_swapped, jason_was_swapped: kept by the mod (yes once that lead has played as someone else: only then is their own look given back).
+ ";
+ 
+@@ -140,7 +136,7 @@ pub fn file() -> Option<PathBuf> {
+     } else {
+         dir
+     };
+-    Some(root.join("character-swap.ini"))
++    Some(root.join("character-swap-duo.ini"))
+ }
+ 
+ fn text_now() -> String {
+@@ -176,22 +172,37 @@ fn summary() -> String {
+     )
+ }
+ 
++fn configured_briana(text: &str) -> bool {
++    text.lines().filter_map(|line| {
++        let (key, value) = line.split(';').next()?.split_once('=')?;
++        key.trim().eq_ignore_ascii_case("lucia").then(|| value.trim().to_ascii_lowercase())
++    }).last().is_some_and(|id| id == "briana" || id == "brianna")
++}
++
+ /// Reads the file (writing one if there is none). Returns a line for the log when something
+ /// changed.
+ pub fn reload() -> Option<String> {
+     let _held = FILE.lock().unwrap_or_else(|e| e.into_inner());
+     let path = file()?;
+-    if !path.exists() {
+-        let _ = std::fs::write(&path, text_now());
+-    }
+-    let text = std::fs::read_to_string(&path).ok()?;
++    // Import the previous v4 config once, without rewriting it. A legacy outfit index
++    // belongs to Briana only if that file actually selected Briana.
++    let migrating = !path.exists();
++    let text = if migrating {
++        std::fs::read_to_string(path.with_file_name("character-swap.ini")).unwrap_or_default()
++    } else {
++        std::fs::read_to_string(&path).ok()?
++    };
+     let before = summary();
++    let legacy_briana = configured_briana(&text);
+     for line in text.lines() {
+         let line = line.split(';').next().unwrap_or("").trim();
+         let Some((k, v)) = line.split_once('=') else { continue };
+         let (k, v) = (k.trim().to_ascii_lowercase(), v.trim().to_ascii_lowercase());
+-        let number = v.parse::<usize>().ok().filter(|n| *n < 64);
+-        let named = |lead: usize| roster(lead).iter().position(|c| c.id == v);
++        let number = v.parse::<usize>().ok().filter(|n| *n < 128);
++        let named = |lead: usize| {
++            let id = if lead == 0 && v == "brianna" { "briana" } else { v.as_str() };
++            roster(lead).iter().position(|c| c.id == id)
++        };
+         match k.as_str() {
+             "mod" => RESTORE.store(matches!(v.as_str(), "off" | "0"), Relaxed),
+             "wardrobe" | "lucia_wardrobe" => WARDROBE[0].store(
+@@ -242,6 +253,19 @@ pub fn reload() -> Option<String> {
+             _ => {}
+         }
+     }
++    if migrating {
++        RESTORE.store(false, Relaxed);
++        if !legacy_briana {
++            LOOK[0].store(0, Relaxed);
++            PICKED[0].store(false, Relaxed);
++        }
++        // Never import a stale secondary identity.
++        CHARACTER[0].store(0, Relaxed);
++        CHARACTER[1].store(0, Relaxed);
++        LOOK[1].store(0, Relaxed);
++        PICKED[1].store(false, Relaxed);
++        SWAPPED[1].store(false, Relaxed);
++    }
+     // A file of an earlier version, or one written by hand, with a character for Lucia: she has
+     // played as someone else. Kept in the file from here on.
+     for lead in 0..LEADS {
+@@ -249,8 +273,9 @@ pub fn reload() -> Option<String> {
+             save();
+         }
+     }
++    if migrating { save(); }
+     let after = summary();
+-    (after != before).then_some(after)
++    (migrating || after != before).then_some(after)
+ }
+ 
+ /// The menu's changes: applied at once and written to the file, so the next start keeps them.
+@@ -262,7 +287,8 @@ pub fn reload() -> Option<String> {
+ /// the wardrobe on in the menu gives the clothes back to the game. The last of the two wins.
+ pub fn set_look(lead: usize, n: usize) {
+     let _held = FILE.lock().unwrap_or_else(|e| e.into_inner());
+-    LOOK[lead].store(n.min(63), Relaxed);
++    SESSION_LOOK[lead].store(usize::MAX, Relaxed);
++    LOOK[lead].store(n.min(127), Relaxed);
+     WARDROBE[lead].store(0, Relaxed);
+     PICKED[lead].store(true, Relaxed);
+     save();
+@@ -332,3 +358,27 @@ fn save() {
+         let _ = std::fs::rename(&tmp, &path);
+     }
+ }
++
++
++#[cfg(test)]
++mod duo_tests {
++    use super::*;
++    #[test]
++    fn only_two_playable_identities() {
++        assert_eq!(roster(0).len(), 1);
++        assert_eq!(roster(0)[0].key, BRIANA_KEY);
++        assert_eq!(roster(1).len(), 1);
++        assert_eq!(roster(1)[0].id, "jason");
++        assert_eq!(roster(1)[0].key, 0);
++        assert!(!swap_places());
++    }
++    #[test]
++    fn migration_keeps_only_briana_look() {
++        assert!(configured_briana("lucia = BRIANA ; old file"));
++        assert!(configured_briana("lucia = brianna"));
++        assert!(!configured_briana("lucia = mandy\nlucia_look = 14"));
++        assert!(!configured_briana("lucia = vicki"));
++        assert!(!configured_briana("lucia = lucia"));
++        assert!(!configured_briana("lucia = briana\nlucia = lucia"));
++    }
++}
+diff --git a/mods/undress-wardrobe/src/swap/wears.rs b/mods/undress-wardrobe/src/swap/wears.rs
+index 0c84d89..0bf99dc 100644
+--- a/mods/undress-wardrobe/src/swap/wears.rs
++++ b/mods/undress-wardrobe/src/swap/wears.rs
+@@ -365,6 +365,9 @@ impl Lead {
+             return false;
+         };
+         let filed = mem::u32(other.record + RECORD_WARDROBE).unwrap_or(0);
++        if key == settings::BRIANA_KEY {
++            say(format_args!("cs_briana: story model key={key:016x}, model={}, wardrobe={filed:08x}", other.number));
++        }
+         // The character's looks: numbers from 0 for as long as the look is filed under the
+         // character's own hash and is not the first one again.
+         let mut count = 0;
+@@ -414,6 +417,11 @@ impl Lead {
+         unsafe { std::ptr::copy_nonoverlapping(new.as_ptr(), look as *mut u8, 12) };
+         ask_files(self.number.load(Relaxed) as u32, look);
+         self.note_pieces(look, who);
++        if key == settings::BRIANA_KEY {
++            if let Ok(pieces) = self.wearing_pieces.lock() {
++                say(format_args!("cs_briana: base look identity verified={} pieces={}", has_swapped_body(key, &pieces), pieces.len()));
++            }
++        }
+         self.filed.store(filed as usize, Relaxed);
+         self.looks.store(count, Relaxed);
+         // `loaded` is left as it is: the files are asked for again when the lead's ped is
+@@ -737,6 +745,10 @@ static WEAR_REQ: [AtomicBool; settings::LEADS] = [AtomicBool::new(false), Atomic
+ static WEAR_ASKED: AtomicBool = AtomicBool::new(false);
+ static WEAR_TRIES: AtomicUsize = AtomicUsize::new(0);
+ const VICKI_KEY: u64 = 0x6307_3d1e_e4a0_783a;
++// cs_briana's own head, and shared FR1 body components, from the game look catalog.
++const BRIANA_HEAD: u32 = 0x711c_e662;
++const BRIANA_UPPER: u32 = 0x806b_7d17;
++const BRIANA_LOWER: u32 = 0x2d33_8191;
+ const MANDY_KEY: u64 = 0x9546_0bfd_b390_7738;
+ const VICKI_STAGE_LOOK: u32 = 0x738a_b724;
+ /// Ped model (`packs.rpf@3a60010`, `cs_pricilla`) that defines both Mandy-tone-group nipples `0x768f_20fb`
+@@ -875,7 +887,7 @@ fn has_other_character_body(pieces: &[(u32, u32)]) -> bool {
+         0x614a_8cef, 0x4d15_6356, 0x49ac_91c5, 0xb233_fc57,
+         0x85de_0416, 0x9349_b1d7, 0x56c8_472f, 0x1036_32d5,
+     ];
+-    pieces.iter().any(|(c, _)| OTHER_BODY.contains(c))
++    pieces.iter().any(|(c, _)| OTHER_BODY.contains(c) || *c == BRIANA_HEAD)
+ }
+ 
+ /// Whether `pieces` hold the swapped character's own bodyuppers + bodylowers + head pieces
+@@ -885,6 +897,7 @@ fn has_swapped_body(key: u64, pieces: &[(u32, u32)]) -> bool {
+     match key {
+         MANDY_KEY => has(0x806b_7d17) && has(0x2d33_8191) && has(0xda41_b1ae),
+         VICKI_KEY => has(0x0e90_6361) && has(0x322b_75c7) && has(0xe76e_e9cc),
++        settings::BRIANA_KEY => has(BRIANA_UPPER) && has(BRIANA_LOWER) && has(BRIANA_HEAD),
+         _ => false,
+     }
+ }
+@@ -1202,8 +1215,8 @@ static OWN_FILES: [AtomicBool; settings::LEADS] = [AtomicBool::new(false), Atomi
+ static OWN_FILES_LOADED: [AtomicBool; settings::LEADS] = [AtomicBool::new(false), AtomicBool::new(false)];
+ 
+ /// larp-mods (Wardrobe): cross-character clothing packs (0 Lucia, 1 Mandy, 2 Vicki, 3 Dancer/3a60010) requested for Lucia's model.
+-static WARDROBE_PACK_REQ: [AtomicBool; 4] = [AtomicBool::new(false), AtomicBool::new(false), AtomicBool::new(false), AtomicBool::new(false)];
+-static WARDROBE_PACK_LOADED: [AtomicBool; 4] = [AtomicBool::new(false), AtomicBool::new(false), AtomicBool::new(false), AtomicBool::new(false)];
++static WARDROBE_PACK_REQ: [AtomicBool; 5] = [const { AtomicBool::new(false) }; 5];
++static WARDROBE_PACK_LOADED: [AtomicBool; 5] = [const { AtomicBool::new(false) }; 5];
+ 
+ pub fn load_own_look_files(lead: usize) {
+     if OWN_FILES_LOADED.get(lead).is_some_and(|l| l.load(Relaxed)) {
+@@ -1241,6 +1254,7 @@ fn load_pack_for_lucia(pack: usize) -> bool {
+         1 => ("Mandy", MANDY_KEY),
+         2 => ("Vicki", VICKI_KEY),
+         3 => ("Dancer", MANDY_NIPPLE_KEY),
++        4 => ("Briana (cs_briana)", settings::BRIANA_KEY),
+         _ => return true,
+     };
+     let Some(other) = lookup(key) else {
+@@ -1347,7 +1361,7 @@ unsafe extern "C" fn tick(_regs: *mut Regs) {
+             OWN_FILES[lead.index].store(false, Relaxed);
+         }
+     }
+-    for pack in 0..4 {
++    for pack in 0..WARDROBE_PACK_REQ.len() {
+         if WARDROBE_PACK_REQ[pack].load(Relaxed) {
+             if WARDROBE_PACK_LOADED[pack].load(Relaxed) || load_pack_for_lucia(pack) {
+                 WARDROBE_PACK_LOADED[pack].store(true, Relaxed);
+@@ -1369,7 +1383,11 @@ unsafe extern "C" fn tick(_regs: *mut Regs) {
+         }
+         let who = settings::character(lead.index).name;
+         if lead.index == 0 {
+-            crate::wardrobe::on_character_swapped();
++            if key == settings::BRIANA_KEY && before.0 == key && before.1 != now.1 && !now.2 {
++                crate::wardrobe::on_briana_native_look();
++            } else {
++                crate::wardrobe::on_character_swapped();
++            }
+         }
+         if now.2 {
+             if !before.2 {
+@@ -1432,3 +1450,23 @@ pub fn code_ready(base: usize) -> bool {
+         && call(WRAPPER_DRESS_SITE, APPLY_OUTFIT)
+         && call(EVERY_FRAME_SITE, EVERY_FRAME_TARGET)
+ }
++
++#[cfg(test)]
++mod briana_story_tests {
++    use super::*;
++    #[test]
++    fn exact_story_key_without_pester_model() {
++        let c = settings::roster(0).iter().find(|c| c.id == "briana").unwrap();
++        assert_eq!(c.key, 0x6a5a_1e6a_82d9_b48c);
++        assert!(settings::roster(0).iter().all(|c| c.key != 0x21b7_0666_a251_1c22));
++    }
++    #[test]
++    fn briana_requires_own_head_not_mandy_head() {
++        let mut pieces = vec![(BRIANA_UPPER, 0), (BRIANA_LOWER, 0), (BRIANA_HEAD, 0)];
++        assert!(has_swapped_body(settings::BRIANA_KEY, &pieces));
++        assert!(has_other_character_body(&[(BRIANA_HEAD, 0)]));
++        pieces[2].0 = 0xda41_b1ae;
++        assert!(!has_swapped_body(settings::BRIANA_KEY, &pieces));
++        assert!(has_swapped_body(MANDY_KEY, &pieces));
++    }
++}
+diff --git a/mods/undress-wardrobe/src/undress.rs b/mods/undress-wardrobe/src/undress.rs
+index 1bbce33..27a93a1 100644
+--- a/mods/undress-wardrobe/src/undress.rs
++++ b/mods/undress-wardrobe/src/undress.rs
+@@ -392,6 +392,7 @@ fn on_lucias_model(ped: usize) -> bool {
+ /// Bottoms (2) / Underwear (3) below.
+ fn nude_for(i: usize) -> &'static [(u32, u32)] {
+     let who = crate::swap::lucia_plays_as();
++    if who == crate::swap::settings::BRIANA_KEY { return &[]; }
+     match i {
+         0 | 1 if who == VICKI_MODEL => VICKI_TOP,
+         0 | 1 if who == MANDY_MODEL => MANDY_TOP,
+@@ -1283,6 +1284,8 @@ fn work(now: u64) {
+             // own look files (pubic hair 0x1058_a252) before the user opens the CLOTHES wheel.
+             crate::swap::load_mandy_nipple_files();
+             crate::swap::load_own_look_files(0);
++        } else if who == crate::swap::settings::BRIANA_KEY {
++            crate::swap::load_wardrobe_pack(4);
+         } else if who == VICKI_MODEL {
+             // Preload Vicki's pack (nipples 0xc4f3_abea + overlays), 42a1010 (Vicki's exact-diffuse
+             // genitals 0x0d0f_4c0d), and Lucia's own look files (pubic hair 0x1058_a252).
+@@ -1516,6 +1519,7 @@ fn use_item(player: usize, i: usize) {
+             crate::swap::load_wardrobe_pack(1);
+             crate::swap::load_wardrobe_pack(2);
+             crate::swap::load_wardrobe_pack(3);
++            if crate::swap::lucia_plays_as() == crate::swap::settings::BRIANA_KEY { crate::swap::load_wardrobe_pack(4); }
+             log(format!("{} UNDRESS {}: one or more put-back defs missing; requested packs", ms(), ITEMS[i].0));
+         }
+         let batch: Vec<Step> = back.into_iter().map(|piece| Step { piece, add: true }).collect();
+diff --git a/mods/undress-wardrobe/src/wardrobe.rs b/mods/undress-wardrobe/src/wardrobe.rs
+index 30744f7..bcce6c8 100644
+--- a/mods/undress-wardrobe/src/wardrobe.rs
++++ b/mods/undress-wardrobe/src/wardrobe.rs
+@@ -1144,7 +1144,8 @@ fn pins_equivalent(a: &[Pin], b: &[Pin]) -> bool {
+ }
+ 
+ fn request_packs_for_pins(pins: &[Pin]) {
+-    let mut packs = [false; 4];
++    let mut packs = [false; 5];
++    if crate::swap::lucia_plays_as() == crate::swap::settings::BRIANA_KEY { packs[4] = true; }
+     for pin in pins {
+         for &(item, _, _) in &pin.pieces {
+             let mut matched = false;
+@@ -1174,6 +1175,7 @@ fn request_packs_for_pins(pins: &[Pin]) {
+ 
+ fn arm_saved_pins_for_active_character(reason: &str) {
+     let who = active_female_key();
++    if who == "briana" { crate::swap::load_wardrobe_pack(4); }
+     let loaded = load_pins_from_disk(who);
+     let bindings = saved_outfits::read_bindings(who);
+     let now = ms() as u64;
+@@ -1227,6 +1229,85 @@ pub(crate) fn on_character_swapped() {
+     arm_saved_pins_for_active_character("character swapped");
+ }
+ 
++/// Native outfit changes must not be overwritten by the prior active custom outfit.
++pub(crate) fn on_briana_native_look() {
++    {
++        let mut st = STATE.lock().unwrap_or_else(|e| e.into_inner());
++        st.pins.clear();
++        st.queue.clear();
++        st.pending = None;
++        st.reapply_pins_at = None;
++        st.restore_needed = false;
++        st.native_baseline.clear();
++        st.committed_worn.clear();
++    }
++    RESTORE_PENDING.store(false, Ordering::Release);
++    save_pins_to_disk("briana", &[]);
++    crate::undress::clear_taken_for_slots(FULL_OUTFIT_STRIP);
++    wlog("Briana native look selected; active pins cleared (saved slots retained)".into());
++}
++
++static BRIANA_SLOT: AtomicUsize = AtomicUsize::new(0);
++static BRIANA_JOB: Mutex<Option<(bool, usize)>> = Mutex::new(None);
++
++fn briana_identity(cur: &[WornPiece]) -> bool {
++    [0x711c_e662, 0x806b_7d17, 0x2d33_8191].iter().all(|id| cur.iter().any(|w| w.item == *id))
++}
++
++fn briana_slot_path(slot: usize) -> Option<PathBuf> {
++    if slot >= 8 { return None; }
++    Some(wardrobe_pins_path()?.with_file_name(format!("briana-outfit-{}.ini", slot + 1)))
++}
++
++fn validate_briana_pin(pin: &Pin) -> bool {
++    !pin.topless && pin.strip_slots == FULL_OUTFIT_STRIP && !pin.pieces.is_empty()
++        && pin.pieces.len() <= 128
++        && pin.pieces.iter().all(|&(i, v, s)| i != 0 && v != 0 && FULL_OUTFIT_STRIP.contains(&s))
++}
++
++fn queue_briana_slot(save: bool) {
++    if active_female_key() != "briana" { return; }
++    *BRIANA_JOB.lock().unwrap_or_else(|e| e.into_inner()) = Some((save, BRIANA_SLOT.load(Ordering::Relaxed)));
++    HAS_WORK.store(true, Ordering::Release);
++}
++
++/// Runs on the native script thread, never the menu thread. Operates only on the current player.
++fn handle_briana_slot(ped: usize, now: u64) {
++    let Some((save, slot)) = BRIANA_JOB.lock().unwrap_or_else(|e| e.into_inner()).take() else { return };
++    let cur = worn(ped);
++    if active_female_key() != "briana" || !briana_identity(&cur) || in_shop_or_wardrobe(now) {
++        wlog("Briana outfit slot refused: select Briana and leave the shop/wardrobe first".into());
++        return;
++    }
++    let Some(path) = briana_slot_path(slot) else { return };
++    if save {
++        let pin = Pin {
++            pieces: cur.iter().filter(|w| FULL_OUTFIT_STRIP.contains(&w.slot)).map(|w| (w.item, w.variant, w.slot)).collect(),
++            strip_slots: FULL_OUTFIT_STRIP,
++            baseline_native: Vec::new(),
++            topless: false,
++        };
++        if !validate_briana_pin(&pin) { wlog("Briana outfit slot refused: empty or invalid snapshot".into()); return; }
++        let line = serialize_pin_line(&pin).unwrap_or_default();
++        match std::fs::write(&path, format!("[briana]\n{line}\n")) {
++            Ok(()) => wlog(format!("Briana outfit slot {} saved: {} pieces", slot + 1, pin.pieces.len())),
++            Err(e) => wlog(format!("Briana outfit slot {} save failed: {e}", slot + 1)),
++        }
++    } else {
++        let Ok(text) = std::fs::read_to_string(&path) else { wlog(format!("Briana outfit slot {} is empty", slot + 1)); return; };
++        let pins = parse_pins_ini(&text, "briana");
++        if pins.len() != 1 || !validate_briana_pin(&pins[0]) {
++            wlog(format!("Briana outfit slot {} invalid", slot + 1));
++            return;
++        }
++        // Replace only Briana's active wardrobe pins; existing restoration waits for streamed assets.
++        save_pins_to_disk("briana", &pins);
++        arm_saved_pins_for_active_character("Briana outfit slot");
++        crate::undress::clear_taken_for_slots(FULL_OUTFIT_STRIP);
++        wlog(format!("Briana outfit slot {} load queued", slot + 1));
++    }
++}
++
+ /// Called by `swap::wears::outfit_entered` whenever ANY ped of Lucia's model is dressed.
+ /// Records non-player peds (e.g. the safehouse wardrobe preview/clone ped) so wardrobe previews
+ /// and equips update the onscreen ped in front of the wardrobe camera as well as `player_ped()`,
+@@ -1505,6 +1586,16 @@ pub(crate) fn in_shop_or_wardrobe(now: u64) -> bool {
+     STATE.try_lock().is_ok_and(|st| st.in_wardrobe)
+ }
+ 
++fn item_def_matches_slot(item: u32, slot: u32) -> bool {
++    let b = BASE.load(Ordering::Relaxed);
++    if b == 0 { return false; }
++    let def = unsafe {
++        let f: extern "win64" fn(u8, u32) -> usize = std::mem::transmute(b + RVA_ITEM_DEF);
++        f(0, item)
++    };
++    def != 0 && read::<u32>(def + 0x18) == Some(slot)
++}
++
+ pub(crate) fn item_def_exists(item: u32) -> bool {
+     let b = BASE.load(Ordering::Relaxed);
+     if b == 0 {
+@@ -2775,6 +2866,7 @@ fn ensure_own_nipples(cur: &[WornPiece], steps: &mut Vec<Step>) {
+                 (VICKI_STAGE_SKIN, SLOT_VICKI_STAGE_SKIN),
+             ]
+         }
++        crate::swap::settings::BRIANA_KEY => &[], // Preserve the story character's native skin pieces.
+         _ => &[(LUCIA_NIPPLES, SLOT_BODYNIPPLES)],
+     };
+     for &(item, slot) in required {
+@@ -2798,6 +2890,7 @@ fn ensure_own_nipples(cur: &[WornPiece], steps: &mut Vec<Step>) {
+ fn build_target_steps(ped: usize, target: &[WornPiece], _topless: bool) -> Vec<Step> {
+     let cur = worn(ped);
+     let mut steps = Vec::new();
++    if active_female_key() == "briana" && !briana_identity(&cur) { return steps; }
+     // 1. Remove currently worn clothing pieces that are not in `target` (matching exact variant).
+     for p in &cur {
+         if FULL_OUTFIT_STRIP.contains(&p.slot)
+@@ -2885,6 +2978,7 @@ fn build_pin_steps(ped: usize, pins: &[Pin], yield_tab: NativeTab) -> Vec<Step>
+ 
+ fn plan_pin_steps(cur: &[WornPiece], pins: &[Pin], yield_tab: NativeTab, loaded: impl Fn(u32) -> bool) -> Vec<Step> {
+     let mut steps: Vec<Step> = Vec::new();
++    if active_female_key() == "briana" && !briana_identity(&cur) { return steps; }
+     for pin in pins {
+         // Yield cleanly while browsing a conflicting native wardrobe tab on `preview_ped` (e.g.
+         // hovering Denim Shorts in Bottoms while a Bikini Bottom is pinned). Never skip active
+@@ -2930,6 +3024,7 @@ fn work(now: u64) {
+         return;
+     };
+     if !on_lucias_model(ped) {
++        BRIANA_JOB.lock().unwrap_or_else(|e| e.into_inner()).take();
+         let mut st = STATE.lock().unwrap_or_else(|e| e.into_inner());
+         st.on_mv_tab = false;
+         st.preview_dirty = false;
+@@ -2945,6 +3040,7 @@ fn work(now: u64) {
+     if edit {
+         saved_outfits::sync_changed_mix();
+     }
++    handle_briana_slot(ped, now);
+ 
+     // 1. Expand pending preview/commit/restore action once required item defs are loaded,
+     //    re-apply pinned mix-and-match Mandy/Vicki pieces when native wardrobe tabs rebuild the ped,
+@@ -3168,15 +3264,23 @@ fn work(now: u64) {
+             let due = st.reapply_pins_at.unwrap_or(now);
+             if now >= due && now.saturating_sub(st.last_reapply_ms) >= 200 {
+                 let p_cur = worn(ped);
+-                if p_cur.is_empty() {
++                if p_cur.is_empty() || (active_female_key() == "briana" && !briana_identity(&p_cur)) {
+                     // Wait for the game to finish putting the initial outfit on the ped.
+-                    st.reapply_pins_at = Some(now.saturating_add(300));
+-                    more_work = true;
++                    if active_female_key() == "briana" && now.saturating_sub(st.restore_since_ms) >= 15_000 {
++                        st.restore_needed = false;
++                        RESTORE_PENDING.store(false, Ordering::Release);
++                        wlog("Briana outfit restore failed: identity did not settle".into());
++                    } else {
++                        st.reapply_pins_at = Some(now.saturating_add(300));
++                        more_work = true;
++                    }
+                 } else {
+                     let all_ready = st
+                         .pins
+                         .iter()
+-                        .all(|pin| pin.pieces.iter().all(|&(item, _, _)| item_def_exists(item)));
++                        .all(|pin| pin.pieces.iter().all(|&(item, _, slot)| {
++                            if active_female_key() == "briana" { item_def_matches_slot(item, slot) } else { item_def_exists(item) }
++                        }));
+                     let elapsed = now.saturating_sub(st.restore_since_ms);
+                     if !all_ready && elapsed < 15_000 {
+                         if !st.restore_pack_asked || elapsed % 2000 < 350 {
+@@ -3187,6 +3291,11 @@ fn work(now: u64) {
+                         more_work = true;
+                     } else {
+                         st.reapply_pins_at = None;
++                        if active_female_key() == "briana" && !all_ready {
++                            st.restore_needed = false;
++                            RESTORE_PENDING.store(false, Ordering::Release);
++                            wlog("Briana outfit restore failed: item definitions did not load".into());
++                        } else {
+                         update_native_baseline(&mut st, &p_cur);
+                         let steps = build_pin_steps(ped, &st.pins, NativeTab::Unknown);
+                         if !steps.is_empty() && st.restore_attempts < 6 {
+@@ -3207,10 +3316,11 @@ fn work(now: u64) {
+                             st.last_restored_ped = ped;
+                             RESTORE_PENDING.store(false, Ordering::Release);
+                             wlog(format!(
+-                                "saved pins restore complete on ped={ped:#x} (attempts={}, all_ready={all_ready})",
+-                                st.restore_attempts
++                                "saved pins restore {} on ped={ped:#x} (attempts={}, all_ready={all_ready})",
++                                if steps.is_empty() && all_ready { "confirmed" } else { "not confirmed" }, st.restore_attempts
+                             ));
+                         }
++                        }
+                     }
+                 }
+             } else {
+@@ -3335,7 +3445,7 @@ pub fn install(base: usize) {
+         group: "Undress",
+         key: "wardrobe.mv_tab",
+         label: "Mandy & Vicki Wardrobe Tab",
+-        help: "Adds a 'Mandy and Vicki' mix-and-match tab with 33 outfits & pieces to Lucia/Mandy/Vicki's safehouse wardrobe.",
++        help: "Adds a 'Mandy and Vicki' clothing-only tab with 33 outfits & pieces to Briana's safehouse wardrobe.",
+         get: || MV_TAB_ON.load(Ordering::Relaxed),
+         set: |on| {
+             MV_TAB_ON.store(on, Ordering::Relaxed);
+@@ -3344,6 +3454,25 @@ pub fn install(base: usize) {
+             }
+         },
+     });
++    bbc_mods::switches::register_choice(bbc_mods::switches::Choice {
++        group: "Undress",
++        key: "briana.outfit_slot",
++        label: "Briana outfit slot",
++        help: "Choose one of eight private outfit slots, then use Save or Load below.",
++        values: || (1..=8).map(|i| format!("Slot {i}")).collect(),
++        get: || BRIANA_SLOT.load(Ordering::Relaxed),
++        set: |i| BRIANA_SLOT.store(i.min(7), Ordering::Relaxed),
++    });
++    bbc_mods::switches::register(bbc_mods::switches::Switch {
++        group: "Undress", key: "briana.save_outfit", label: "Briana: save selected slot",
++        help: "Save currently worn clothing and accessories to the selected slot. Leave shop menus first. Turn On to run once.",
++        get: || false, set: |on| { if on { queue_briana_slot(true); } },
++    });
++    bbc_mods::switches::register(bbc_mods::switches::Switch {
++        group: "Undress", key: "briana.load_outfit", label: "Briana: load selected slot",
++        help: "Load clothing and accessories from the selected slot. Leave shop menus first. Turn On to run once.",
++        get: || false, set: |on| { if on { queue_briana_slot(false); } },
++    });
+     tracing::info!("wardrobe: installed ('Mandy and Vicki' safehouse tab, {} entries)", MV_CATALOG.len());
+ }
+ 
+@@ -3351,6 +3480,19 @@ pub fn install(base: usize) {
+ mod tests {
+     use super::*;
+ 
++    #[test]
++    fn briana_outfit_slot_rejects_body_and_roundtrips_clothes() {
++        let mut pin = Pin {
++            pieces: vec![(0x1234, BASE_VARIANT, SLOT_SHOES), (0x5678, BASE_VARIANT, SLOT_RINGS)],
++            strip_slots: FULL_OUTFIT_STRIP, baseline_native: Vec::new(), topless: false,
++        };
++        assert!(validate_briana_pin(&pin));
++        let txt = format!("[briana]\n{}\n", serialize_pin_line(&pin).unwrap());
++        assert_eq!(parse_pins_ini(&txt, "briana")[0].pieces, pin.pieces);
++        pin.pieces.push((0x711c_e662, BASE_VARIANT, 0));
++        assert!(!validate_briana_pin(&pin));
++    }
++
+     #[test]
+     fn pins_ini_roundtrip_preserves_other_characters() {
+         let mandy_pins = vec![
+diff --git a/src/pause_entries.rs b/src/pause_entries.rs
+index 1522c66..d92c1bc 100644
+--- a/src/pause_entries.rs
++++ b/src/pause_entries.rs
+@@ -19,6 +19,8 @@ use std::ffi::{c_char, c_void};
+ use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicUsize, Ordering};
+ 
+ use crate::switches;
++mod briana_images;
++pub fn install_briana_images(base: usize) -> Result<(), String> { briana_images::install(base) }
+ 
+ // the Xbox title build 1.0.2.1 `mainCRTStartup` signature (verified before accepting chained host hooks).
+ const TITLE_ENTRY_RVA: usize = 0x056A_1EC8;
+@@ -956,17 +958,251 @@ pub fn set_label(hash: u32, text: Option<&'static std::ffi::CStr>) {
+     }
+ }
+ 
++// The ordinary text lookup and CLocalizedText::Resolve are distinct paths.
++// The latter is documented in upstream mods/chainsaw/src/{lib,rva}.rs for this exact
++// title build; its borrowed static pointer is replaced only after native resolution.
++// No game assets, localization files, speech, model data or dialogue sentences are edited.
++static BRIANA_NAME_GATE: std::sync::OnceLock<fn() -> bool> = std::sync::OnceLock::new();
++static BRIANA_ALIAS_LOGS: AtomicU32 = AtomicU32::new(0);
++static BRIANA_RESOLVE_LOGS: AtomicU32 = AtomicU32::new(0);
++static BRIANA_RESOLVE_ORIG: AtomicUsize = AtomicUsize::new(0);
++const BRIANA_RESOLVE_RVA: usize = 0x00C3_F3E0;
++const BRIANA_RESOLVE_ENTRY: &[u8] = &[
++    0x41, 0x56, 0x56, 0x57, 0x55, 0x53, 0x48, 0x83, 0xEC, 0x50, 0x48, 0x89, 0xCE,
++    0x48, 0x8B, 0x49, 0x10,
++];
++
++pub fn set_briana_name_gate(gate: fn() -> bool) {
++    let _ = BRIANA_NAME_GATE.set(gate);
++}
++
++fn briana_alias_bytes(bytes: &[u8]) -> Option<&'static std::ffi::CStr> {
++    let end = bytes.iter().position(|&b| b == 0)?;
++    match std::str::from_utf8(&bytes[..end]).ok()? {
++        "Lucia" => Some(c"Briana"),
++        "Lucia Caminos" => Some(c"Briana"),
++        "LUCIA CAMINOS" => Some(c"BRIANA"),
++        "lucia caminos" => Some(c"briana"),
++        "Лусия Каминос" => Some(c"Бриана"),
++        "ЛУСИЯ КАМИНОС" => Some(c"БРИАНА"),
++        "лусия каминос" => Some(c"бриана"),
++        "Lucia:" => Some(c"Briana:"),
++        "LUCIA:" => Some(c"BRIANA:"),
++        "Лусия:" => Some(c"Бриана:"),
++        "ЛУСИЯ:" => Some(c"БРИАНА:"),
++        "LUCIA" => Some(c"BRIANA"),
++        "lucia" => Some(c"briana"),
++        "Jason and Lucia" => Some(c"Jason and Briana"),
++        "Jason And Lucia" => Some(c"Jason And Briana"),
++        "JASON AND LUCIA" => Some(c"JASON AND BRIANA"),
++        "Jason & Lucia" => Some(c"Jason & Briana"),
++        "JASON & LUCIA" => Some(c"JASON & BRIANA"),
++        "Лусия" => Some(c"Бриана"),
++        "ЛУСИЯ" => Some(c"БРИАНА"),
++        "лусия" => Some(c"бриана"),
++        "Джейсон и Лусия" => Some(c"Джейсон и Бриана"),
++        "Джейсон И Лусия" => Some(c"Джейсон И Бриана"),
++        "ДЖЕЙСОН И ЛУСИЯ" => Some(c"ДЖЕЙСОН И БРИАНА"),
++        _ => None,
++    }
++}
++
++fn briana_gate() -> bool {
++    BRIANA_NAME_GATE.get().is_some_and(|gate| gate())
++}
++
++fn briana_read(addr: usize, bytes: &mut [u8]) -> bool {
++    use windows_sys::Win32::System::Diagnostics::Debug::ReadProcessMemory;
++    use windows_sys::Win32::System::Threading::GetCurrentProcess;
++    if addr < 0x10000 { return false; }
++    let mut count = 0usize;
++    let ok = unsafe { ReadProcessMemory(GetCurrentProcess(), addr as *const c_void,
++        bytes.as_mut_ptr().cast(), bytes.len(), &mut count) };
++    ok != 0 && count == bytes.len()
++}
++
++// A speaker prefix is a presentation label, not a replacement inside dialogue.
++// Keep the body byte-for-byte; never rewrite references to Lucia mid-sentence.
++fn briana_speaker_text(s: &str) -> Option<String> {
++    for (old, new) in [
++        ("Lucia: ", "Briana: "), ("LUCIA: ", "BRIANA: "),
++        ("Лусия: ", "Бриана: "), ("ЛУСИЯ: ", "БРИАНА: "),
++    ] {
++        if let Some(body) = s.strip_prefix(old) {
++            if !body.is_empty() { return Some(format!("{new}{body}")); }
++        }
++    }
++    None
++}
++
++// Stable storage for bounded, distinct combined speaker labels. Never recycle
++// their backing buffers while the game's cached UI can still hold pointers.
++static BRIANA_SPEAKER_TEXTS: std::sync::Mutex<Vec<Box<std::ffi::CStr>>> =
++    std::sync::Mutex::new(Vec::new());
++fn briana_cached_speaker(bytes: &[u8]) -> Option<&'static std::ffi::CStr> {
++    let end = bytes.iter().position(|&b| b == 0)?;
++    let value = briana_speaker_text(std::str::from_utf8(&bytes[..end]).ok()?)?;
++    let text = std::ffi::CString::new(value).ok()?;
++    let mut list = BRIANA_SPEAKER_TEXTS.try_lock().ok()?;
++    if let Some(existing) = list.iter().find(|p| p.to_bytes() == text.as_bytes()) {
++        // Box allocation is immutable and never removed, even as the vector grows.
++        return Some(unsafe { &*(&**existing as *const std::ffi::CStr) });
++    }
++    if list.len() >= 512 { return None; }
++    list.push(text.into_boxed_c_str());
++    Some(unsafe { &*(&**list.last()? as *const std::ffi::CStr) })
++}
++
++fn briana_lookup_name(ptr: *const c_char) -> Option<&'static std::ffi::CStr> {
++    let mut first = [0u8; 1];
++    if !briana_read(ptr as usize, &mut first)
++        || !matches!(first[0], b'L' | b'l' | b'J' | b'j' | 0xd0 | 0xd1) { return None; }
++    let mut bytes = [0u8; 512];
++    // Most labels fit in 40 bytes. Only longer speaker lines need the larger read.
++    if briana_read(ptr as usize, &mut bytes[..40]) {
++        if bytes[..40].contains(&0) {
++            return briana_alias_bytes(&bytes[..40]).or_else(|| briana_cached_speaker(&bytes[..40]));
++        }
++        let prefix = &bytes[..40];
++        if ![b"Lucia: ".as_slice(), b"LUCIA: ".as_slice(),
++              "Лусия: ".as_bytes(), "ЛУСИЯ: ".as_bytes()].iter().any(|p| prefix.starts_with(p)) {
++            return None;
++        }
++    }
++    if briana_read(ptr as usize, &mut bytes) {
++        return briana_alias_bytes(&bytes).or_else(|| briana_cached_speaker(&bytes));
++    }
++    for i in 0..bytes.len() {
++        let address = (ptr as usize).checked_add(i)?;
++        if !briana_read(address, &mut bytes[i..i+1]) { return None; }
++        if bytes[i] == 0 {
++            return briana_alias_bytes(&bytes[..=i]).or_else(|| briana_cached_speaker(&bytes[..=i]));
++        }
++    }
++    None
++}
++
++fn briana_name_alias(ptr: *const c_char, hash: u32) -> *const c_char {
++    if !briana_gate() { return ptr; }
++    if let Some(name) = briana_lookup_name(ptr) {
++        if BRIANA_ALIAS_LOGS.fetch_add(1, Ordering::Relaxed) < 40 {
++            tracing::info!("identity v8: plain name alias hash={hash:#010x} -> {:?}", name);
++        }
++        name.as_ptr()
++    } else { ptr }
++}
++
++fn briana_borrowed(flags: u8, explicit: bool) -> bool { !explicit && flags & 0x04 != 0 }
++
++unsafe extern "win64" fn hook_briana_resolve(this: *mut u8, override_str: *const c_char) {
++    type F = unsafe extern "win64" fn(*mut u8, *const c_char);
++    let orig = BRIANA_RESOLVE_ORIG.load(Ordering::Acquire);
++    if orig == 0 { return; }
++    let native: F = unsafe { std::mem::transmute(orig) };
++    let mut explicit = override_str;
++    if briana_gate() && explicit.is_null() && !this.is_null() {
++        let mut key = [0; 4];
++        if (this as usize).checked_add(0x28).is_some_and(|p| briana_read(p, &mut key))
++            && u32::from_le_bytes(key) == 0xBEBE_5520
++            && LABELS.try_lock().ok().is_some_and(|l| l.iter().any(|(h,t)|
++                *h == 0xBEBE_5520 && t.to_bytes() == b"Lucia")) {
++            explicit = c"Briana".as_ptr();
++        }
++    }
++    if briana_gate() && !explicit.is_null() {
++        if let Some(name) = briana_lookup_name(explicit) {
++            explicit = name.as_ptr();
++            if BRIANA_RESOLVE_LOGS.fetch_add(1, Ordering::Relaxed) < 40 {
++                tracing::info!("identity v8: explicit UI label alias");
++            }
++        }
++    }
++    unsafe { native(this, explicit) };
++    if !briana_gate() || !explicit.is_null() || this.is_null() { return; }
++    let mut fields = [0u8; 0x20];
++    let Some(address) = (this as usize).checked_add(0x10) else { return; };
++    if !briana_read(address, &mut fields) || !briana_borrowed(fields[0x1f], false) { return; }
++    let ptr = usize::from_le_bytes(fields[..8].try_into().unwrap()) as *const c_char;
++    let hash = u32::from_le_bytes(fields[0x18..0x1c].try_into().unwrap());
++    let Some(name) = briana_lookup_name(ptr) else { return; };
++    // Same borrowed-static contract as the upstream native text mod. No owned buffers
++    // are touched and the static replacement remains valid for the DLL's lifetime.
++    use windows_sys::Win32::System::Diagnostics::Debug::WriteProcessMemory;
++    use windows_sys::Win32::System::Threading::GetCurrentProcess;
++    let replacement = name.as_ptr();
++    let mut count = 0usize;
++    let ok = unsafe { WriteProcessMemory(GetCurrentProcess(), address as *mut c_void,
++        (&replacement as *const *const c_char).cast(), 8, &mut count) };
++    if ok != 0 && count == 8 && BRIANA_RESOLVE_LOGS.fetch_add(1, Ordering::Relaxed) < 40 {
++        tracing::info!("identity v8: cached UI name alias hash={hash:#010x} -> {:?}", name);
++    }
++}
++
++pub fn install_briana_name_resolver(base: usize) -> Result<(), String> {
++    let target = base + BRIANA_RESOLVE_RVA;
++    let mut live = [0; 17];
++    if !briana_read(target, &mut live) { return Err("unreadable resolver".into()); }
++    if live.as_slice() != BRIANA_RESOLVE_ENTRY && !has_verified_external_detour(target) {
++        return Err("unsupported resolver bytes".into());
++    }
++    crate::host::detour(target, BRIANA_RESOLVE_ENTRY,
++        hook_briana_resolve as *const () as usize, &BRIANA_RESOLVE_ORIG)
++}
++
++#[cfg(test)]
++mod briana_name_tests {
++    use super::*;
++    #[test]
++    fn exact_names_and_duo_labels() {
++        for (old, new) in [
++            ("Lucia", "Briana"), ("LUCIA", "BRIANA"), ("lucia", "briana"),
++            ("ЛУСИЯ КАМИНОС", "БРИАНА"), ("Lucia Caminos", "Briana"),
++            ("Jason and Lucia", "Jason and Briana"), ("JASON & LUCIA", "JASON & BRIANA"),
++            ("Лусия", "Бриана"), ("ЛУСИЯ", "БРИАНА"), ("лусия", "бриана"),
++            ("Джейсон и Лусия", "Джейсон и Бриана"), ("ДЖЕЙСОН И ЛУСИЯ", "ДЖЕЙСОН И БРИАНА"),
++        ] {
++            let input = format!("{old}\0");
++            assert_eq!(briana_alias_bytes(input.as_bytes()).unwrap().to_str().unwrap(), new);
++        }
++    }
++    #[test]
++    fn leave_unrelated_text_intact() {
++        for old in ["Jason", "ДЖЕЙСОН", "Lucia: hello", "Привет, Лусия", "Lucia and Mandy", "Briana", ""] {
++            assert!(briana_alias_bytes(format!("{old}\0").as_bytes()).is_none());
++        }
++        assert!(briana_alias_bytes(b"Lucia").is_none());
++        assert!(briana_alias_bytes(&[0xff, 0]).is_none());
++    }
++    #[test]
++    fn speaker_prefix_keeps_dialogue_body() {
++        assert_eq!(briana_speaker_text("ЛУСИЯ: Привет, Джейсон!").as_deref(), Some("БРИАНА: Привет, Джейсон!"));
++        assert_eq!(briana_speaker_text("Lucia: Hello Lucia").as_deref(), Some("Briana: Hello Lucia"));
++        assert!(briana_speaker_text("Jason: Hello Lucia").is_none());
++        assert!(briana_speaker_text("Hello, Lucia").is_none());
++        let a = briana_cached_speaker(b"Lucia: Hello\0").unwrap();
++        let b = briana_cached_speaker(b"Lucia: Hello\0").unwrap();
++        assert_eq!(a.as_ptr(), b.as_ptr());
++    }
++    #[test]
++    fn cached_buffer_needs_borrowed_flag_and_no_override() {
++        assert!(briana_borrowed(4, false));
++        assert!(briana_borrowed(0x84, false));
++        assert!(!briana_borrowed(0, false));
++        assert!(!briana_borrowed(4, true));
++    }
++}
++
+ unsafe extern "system" fn hook_text_lookup(ctx: *mut c_void, hash: u32, flag: u32) -> *const c_char {
+     if let Some(m) = DYN_LABELS.get()
+         && let Ok(d) = m.try_lock()
+         && let Some(&(_, ptr)) = d.entries.iter().find(|(h, _)| *h == hash)
+     {
+-        return ptr;
++        return briana_name_alias(ptr, hash);
+     }
+     if let Ok(l) = LABELS.try_lock()
+         && let Some((_, t)) = l.iter().find(|(h, _)| *h == hash)
+     {
+-        return t.as_ptr();
++        return briana_name_alias(t.as_ptr(), hash);
+     }
+     if hash == HASH_MODS {
+         return c"Mod Settings".as_ptr();
+@@ -976,7 +1212,8 @@ unsafe extern "system" fn hook_text_lookup(ctx: *mut c_void, hash: u32, flag: u3
+     }
+     type Orig = unsafe extern "system" fn(*mut c_void, u32, u32) -> *const c_char;
+     let orig: Orig = unsafe { std::mem::transmute(ORIG_TEXT_LOOKUP.load(Ordering::Acquire)) };
+-    unsafe { orig(ctx, hash, flag) }
++    let ret = unsafe { orig(ctx, hash, flag) };
++    briana_name_alias(ret, hash)
+ }
+ 
+ /// `page host enter slot` (ticks every frame while a page is up).
+diff --git a/src/pause_entries/briana_images.rs b/src/pause_entries/briana_images.rs
+new file mode 100644
+index 0000000..f2ebec5
+--- /dev/null
++++ b/src/pause_entries/briana_images.rs
+@@ -0,0 +1,185 @@
++//! Optional explicit UI image substitution and scoped diagnostics. No native
++//! texture IDs are guessed, and missing mappings always go to the original loader.
++//! Verified ABI: upstream mods/custom-radio/src/icons.rs, build 1.0.2.1.
++use super::{briana_gate, briana_read, has_verified_external_detour};
++use std::collections::{BTreeMap, BTreeSet};
++use std::io::Write;
++use std::path::{Path, PathBuf};
++use std::sync::{Mutex, OnceLock};
++use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
++const LOAD: usize = 0x0403_7A10;
++const LOAD_ENTRY: &[u8] = &[0x41,0x56,0x56,0x57,0x53,0x48,0x83,0xEC,0x58,0x48,0x89,0xCF,0x4C,0x89,0xC1];
++const CREATE: usize = 0x0455_94F0;
++const CREATE_ENTRY: &[u8] = &[0x41,0x57,0x41,0x56,0x41,0x55,0x41,0x54,0x56,0x57,0x55,0x53,0x48,0x83,0xEC,0x48];
++const MAX_PIXELS: usize = 4096 * 4096;
++const MAX_TOTAL: usize = 64 * 1024 * 1024;
++static BASE: AtomicUsize = AtomicUsize::new(0);
++static ORIG: AtomicUsize = AtomicUsize::new(0);
++static REPLACE: AtomicBool = AtomicBool::new(true);
++static CREATE_OK: AtomicBool = AtomicBool::new(false);
++static TRACE: AtomicBool = AtomicBool::new(false);
++static IMAGES: OnceLock<BTreeMap<u64, Image>> = OnceLock::new();
++static DIAG: Mutex<Option<Diagnostic>> = Mutex::new(None);
++struct Diagnostic { file: std::fs::File, seen: BTreeSet<u64> }
++struct Image { w: u32, h: u32, rgba: Vec<u8> }
++fn u16_at(b: &[u8], i: usize) -> Option<u16> { Some(u16::from_le_bytes(b.get(i..i+2)?.try_into().ok()?)) }
++fn u32_at(b: &[u8], i: usize) -> Option<u32> { Some(u32::from_le_bytes(b.get(i..i+4)?.try_into().ok()?)) }
++fn decode_bmp(b: &[u8]) -> Option<Image> {
++    if b.get(..2)? != b"BM" || u32_at(b,14)? < 40 || u32_at(b,30)? != 0 || u16_at(b,26)? != 1 { return None; }
++    let w = u32_at(b,18)? as i32;
++    let h = u32_at(b,22)? as i32;
++    let height = h.checked_abs()? as usize;
++    let width = usize::try_from(w).ok()?;
++    if width == 0 || height == 0 || width > 4096 || height > 4096 || width.checked_mul(height)? > MAX_PIXELS { return None; }
++    let channels = match u16_at(b,28)? { 24 => 3, 32 => 4, _=>return None };
++    let stride = (width.checked_mul(channels)?.checked_add(3)?) & !3;
++    let offset = u32_at(b,10)? as usize;
++    if offset < 14usize.checked_add(u32_at(b,14)? as usize)? { return None; }
++    let px = b.get(offset..offset.checked_add(stride.checked_mul(height)?)?)?;
++    let mut rgba = vec![0u8; width*height*4];
++    for y in 0..height {
++        let src_y = if h > 0 { height - 1 - y } else { y };
++        for x in 0..width {
++            let i = src_y*stride + x*channels;
++            let j = (y*width+x)*4;
++            rgba[j..j+4].copy_from_slice(&[px[i+2],px[i+1],px[i],255]);
++        }
++    }
++    Some(Image { w: width as u32, h: height as u32, rgba })
++}
++fn root() -> Option<PathBuf> {
++    let exe = std::env::current_exe().ok()?;
++    let dir = exe.parent()?;
++    Some(if dir.file_name().is_some_and(|n| n.eq_ignore_ascii_case("bin")) { dir.parent().unwrap_or(dir) } else { dir }.to_path_buf())
++}
++fn tile_id(s: &str) -> Option<u64> {
++    let x = u64::from_str_radix(s.trim().strip_prefix("0x")?,16).ok()?;
++    // Do not intercept assets reserved for other BBC plugins (BEBE...).
++    (x != 0 && x >> 48 != 0xBEBE).then_some(x)
++}
++fn load_config(root: &Path) -> BTreeMap<u64,Image> {
++    let mut images = BTreeMap::new();
++    let mut total = 0;
++    let path = root.join("briana-ui.ini");
++    let Ok(s) = std::fs::read_to_string(path) else { return images; };
++    for line in s.lines().take(128) {
++        let line = line.trim();
++        if line.starts_with('#') || line.starts_with(';') { continue; }
++        let Some((key,value)) = line.split_once('=') else { continue; };
++        let value = value.trim();
++        if key.trim() == "trace" {
++            TRACE.store(value.eq_ignore_ascii_case("on"),Ordering::Relaxed);
++            continue;
++        }
++        let Some(id) = tile_id(key) else { continue; };
++        // One filename only, within the user-supplied image directory.
++        let name=Path::new(value);
++        if name.components().count()!=1 || !matches!(name.components().next(),Some(std::path::Component::Normal(_)))
++            || !name.extension().is_some_and(|e|e.eq_ignore_ascii_case("bmp")) { continue; }
++        let path=root.join("briana-ui").join(name);
++        if !std::fs::metadata(&path).is_ok_and(|m| m.len() <= (MAX_TOTAL+1024) as u64) || images.len()>=16 { continue; }
++        let Some(img)=std::fs::read(&path).ok().and_then(|b|decode_bmp(&b)) else { tracing::warn!("identity v8: invalid BMP for {id:#018x}"); continue; };
++        if total+img.rgba.len()>MAX_TOTAL { continue; }
++        total+=img.rgba.len();
++        images.insert(id,img);
++        tracing::info!("identity v8: configured UI image {id:#018x}");
++    }
++    images
++}
++fn read_usize(addr: usize) -> Option<usize> { let mut b=[0;8]; briana_read(addr,&mut b).then(||usize::from_le_bytes(b)) }
++fn read_u32(addr: usize) -> Option<u32> { let mut b=[0;4]; briana_read(addr,&mut b).then(||u32::from_le_bytes(b)) }
++fn create(creator: usize, img: &Image) -> Option<usize> {
++    if !CREATE_OK.load(Ordering::Acquire) { return None; }
++    let tex_mgr = read_usize(creator.checked_add(0x18)?)?;
++    if tex_mgr < 0x10000 { return None; }
++    type F=unsafe extern "win64" fn(u32,u32,*const [u32;2],u32,usize,usize)->usize;
++    let f:F=unsafe{std::mem::transmute(BASE.load(Ordering::Acquire)+CREATE)};
++    let raw=unsafe{f(1,1,&[img.w,img.h],0,0,tex_mgr)};
++    if raw < 0x10000 { return None; }
++    let copy = || -> Option<()> {
++        let p=read_usize(raw.checked_add(0x38)?)?;
++        let w=read_u32(p)?;
++        let h=read_u32(p.checked_add(4)?)?;
++        let pitch=read_usize(p.checked_add(8)?)?;
++        let len=read_usize(p.checked_add(0x10)?)?;
++        let dst=read_usize(p.checked_add(0x18)?)?;
++        let row=img.w as usize*4;
++        if w!=img.w || h!=img.h || pitch<row || len<pitch.checked_mul(h as usize)? || dst<0x10000 {return None;}
++        use windows_sys::Win32::System::Diagnostics::Debug::WriteProcessMemory;
++        use windows_sys::Win32::System::Threading::GetCurrentProcess;
++        for y in 0..h as usize {
++            let out=dst.checked_add(y.checked_mul(pitch)?)?;
++            let mut n=0usize;
++            if unsafe{WriteProcessMemory(GetCurrentProcess(),out as *mut _,img.rgba[y*row..].as_ptr().cast(),row,&mut n)}==0 || n!=row {return None;}
++        }
++        Some(())
++    };
++    if copy().is_some() { Some(raw) } else {
++        // Unexpected ABI after allocation: stop custom creation for the session.
++        // Fall back to the original loader; do not guess an engine destructor.
++        CREATE_OK.store(false,Ordering::Release);
++        tracing::warn!("identity v8: RawImage layout rejected, replacements disabled");
++        None
++    }
++}
++fn trace(id: u64, rect: *const [f32;4]) {
++    if !TRACE.load(Ordering::Relaxed) { return; }
++    if let Ok(mut guard)=DIAG.try_lock() {
++        if let Some(d)=guard.as_mut() {
++            if d.seen.len()>=4096 || !d.seen.insert(id) { return; }
++            let mut r=[0u8;16];
++            let coords=if briana_read(rect as usize,&mut r) { Some(std::array::from_fn::<_,4,_>(|i| f32::from_le_bytes(r[i*4..i*4+4].try_into().unwrap()))) } else { None };
++            let hint=if id==0x36EE_9397_EF89_C669 {" stock CONTACT_LUCIA"} else {""};
++            let _=writeln!(d.file,"tile={id:#018x} rect={coords:?}{hint}");
++        }
++    }
++}
++unsafe extern "win64" fn hook(creator: usize, info: usize, id: u64, rect: *const [f32;4])->usize {
++    type F=unsafe extern "win64" fn(usize,usize,u64,*const [f32;4])->usize;
++    let f:F=unsafe{std::mem::transmute(ORIG.load(Ordering::Acquire))};
++    trace(id,rect);
++    if REPLACE.load(Ordering::Relaxed) && briana_gate() {
++        if let Some(img)=IMAGES.get().and_then(|m|m.get(&id)) {
++            if let Some(raw)=create(creator,img) { return raw; }
++        }
++    }
++    unsafe{f(creator,info,id,rect)}
++}
++pub(super) fn install(base: usize) -> Result<(),String> {
++    let root=root().ok_or("launcher directory missing")?;
++    let config=load_config(&root);
++    let count=config.len();
++    let _=IMAGES.set(config);
++    let path=root.join("logs").join("briana-ui-tiles.log");
++    let _=std::fs::create_dir_all(path.parent().unwrap());
++    if let Ok(mut file)=std::fs::File::create(path) {
++        let _=writeln!(file,"Briana v8 tile trace; one ID per capture; no game data changed");
++        if let Ok(mut d)=DIAG.lock() { *d=Some(Diagnostic{file,seen:BTreeSet::new()}); }
++    }
++    let mut bytes=[0;16];
++    CREATE_OK.store(briana_read(base+CREATE,&mut bytes)&&bytes.as_slice()==CREATE_ENTRY,Ordering::Release);
++    let mut entry=[0;15];
++    if !briana_read(base+LOAD,&mut entry)||(entry.as_slice()!=LOAD_ENTRY&&!has_verified_external_detour(base+LOAD)) {return Err("unsupported image loader".into());}
++    BASE.store(base,Ordering::Release);
++    crate::host::detour(base+LOAD,LOAD_ENTRY,hook as *const () as usize,&ORIG)?;
++    use crate::switches::{Switch,register};
++    register(Switch { group:"Briana Identity",key:"briana.identity.images",label:"Custom UI images",help:"Uses only explicitly configured tile IDs and local BMP images. Restart to reload mappings.",get:||REPLACE.load(Ordering::Relaxed),set:|on|REPLACE.store(on,Ordering::Relaxed) });
++    register(Switch { group:"Briana Identity",key:"briana.identity.trace",label:"Capture UI texture IDs",help:"Writes unique tile IDs to logs/briana-ui-tiles.log. Enable before opening target screen. Toggle off/on for a new capture.",get:||TRACE.load(Ordering::Relaxed),set:|on|{ if on { if let Ok(mut d)=DIAG.lock(){ if let Some(d)=d.as_mut(){d.seen.clear();let _=writeln!(d.file,"--- new capture ---");} } } TRACE.store(on,Ordering::Relaxed); } });
++    tracing::info!("identity v8: image loader installed; explicit mappings={count}; raw create verified={}",CREATE_OK.load(Ordering::Acquire));
++    Ok(())
++}
++#[cfg(test)]
++mod briana_image_tests {
++    use super::*;
++    #[test] fn bmp_decode_and_reject_bad_inputs() {
++        let mut b=vec![0u8;58];
++        b[0..2].copy_from_slice(b"BM");b[10..14].copy_from_slice(&54u32.to_le_bytes());b[14..18].copy_from_slice(&40u32.to_le_bytes());
++        b[18..22].copy_from_slice(&1u32.to_le_bytes());b[22..26].copy_from_slice(&1u32.to_le_bytes());b[26..28].copy_from_slice(&1u16.to_le_bytes());b[28..30].copy_from_slice(&24u16.to_le_bytes());
++        b[54..57].copy_from_slice(&[3,2,1]);let img=decode_bmp(&b).unwrap();
++        assert_eq!(img.rgba,[1,2,3,255]);assert!(decode_bmp(&b[..55]).is_none());
++        b[30]=1;assert!(decode_bmp(&b).is_none());
++    }
++    #[test] fn only_explicit_nonreserved_ids() {
++        assert_eq!(tile_id("0x1234"),Some(0x1234));assert_eq!(tile_id("0xBEBE000100000001"),None);assert_eq!(tile_id("0x0"),None);assert_eq!(tile_id("Lucia"),None);
++    }
++}
