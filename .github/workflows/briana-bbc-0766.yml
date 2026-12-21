@@ -27,7 +27,7 @@ jobs:
         run: |
           set -euo pipefail
           git -C .. show HEAD:patches/briana-bbc-0.7.66.patch > ../patches/briana-bbc-0.7.66.patch
-          echo 'cec48ea9d807cb0c9c2aaa21c9a7caa60f7337d7de96758c14c4d158886235a3  ../patches/briana-bbc-0.7.66.patch' | sha256sum -c
+          echo 'b3e41431412fba5ee13e606d0313bf220aa34f10ff30ec9294db80bf77e3597f  ../patches/briana-bbc-0.7.66.patch' | sha256sum -c
           git apply --check ../patches/briana-bbc-0.7.66.patch
           git apply --index ../patches/briana-bbc-0.7.66.patch
           git diff --cached --check

@@ -549,7 +549,7 @@ index 1bbce33..27a93a1 100644
          }
          let batch: Vec<Step> = back.into_iter().map(|piece| Step { piece, add: true }).collect();
 diff --git a/mods/undress-wardrobe/src/wardrobe.rs b/mods/undress-wardrobe/src/wardrobe.rs
-index 30744f7..bcce6c8 100644
+index 30744f7..9a14198 100644
 --- a/mods/undress-wardrobe/src/wardrobe.rs
 +++ b/mods/undress-wardrobe/src/wardrobe.rs
 @@ -1144,7 +1144,8 @@ fn pins_equivalent(a: &[Pin], b: &[Pin]) -> bool {
@@ -689,15 +689,34 @@ index 30744f7..bcce6c8 100644
      // 1. Remove currently worn clothing pieces that are not in `target` (matching exact variant).
      for p in &cur {
          if FULL_OUTFIT_STRIP.contains(&p.slot)
-@@ -2885,6 +2978,7 @@ fn build_pin_steps(ped: usize, pins: &[Pin], yield_tab: NativeTab) -> Vec<Step>
+@@ -2876,15 +2969,24 @@ fn pin_has_new_native(pin: &Pin, cur: &[WornPiece]) -> bool {
  
- fn plan_pin_steps(cur: &[WornPiece], pins: &[Pin], yield_tab: NativeTab, loaded: impl Fn(u32) -> bool) -> Vec<Step> {
+ fn build_pin_steps(ped: usize, pins: &[Pin], yield_tab: NativeTab) -> Vec<Step> {
+     let cur = worn(ped);
+-    let mut steps = plan_pin_steps(&cur, pins, yield_tab, item_def_exists);
++    let mut steps = plan_pin_steps(active_female_key(), &cur, pins, yield_tab, item_def_exists);
+     if !steps.is_empty() {
+         ensure_own_nipples(&cur, &mut steps);
+     }
+     steps
+ }
+ 
+-fn plan_pin_steps(cur: &[WornPiece], pins: &[Pin], yield_tab: NativeTab, loaded: impl Fn(u32) -> bool) -> Vec<Step> {
++fn plan_pin_steps(
++    character: &str,
++    cur: &[WornPiece],
++    pins: &[Pin],
++    yield_tab: NativeTab,
++    loaded: impl Fn(u32) -> bool,
++) -> Vec<Step> {
      let mut steps: Vec<Step> = Vec::new();
-+    if active_female_key() == "briana" && !briana_identity(&cur) { return steps; }
++    if character == "briana" && !briana_identity(cur) {
++        return steps;
++    }
      for pin in pins {
          // Yield cleanly while browsing a conflicting native wardrobe tab on `preview_ped` (e.g.
          // hovering Denim Shorts in Bottoms while a Bikini Bottom is pinned). Never skip active
-@@ -2930,6 +3024,7 @@ fn work(now: u64) {
+@@ -2930,6 +3032,7 @@ fn work(now: u64) {
          return;
      };
      if !on_lucias_model(ped) {
@@ -705,7 +724,7 @@ index 30744f7..bcce6c8 100644
          let mut st = STATE.lock().unwrap_or_else(|e| e.into_inner());
          st.on_mv_tab = false;
          st.preview_dirty = false;
-@@ -2945,6 +3040,7 @@ fn work(now: u64) {
+@@ -2945,6 +3048,7 @@ fn work(now: u64) {
      if edit {
          saved_outfits::sync_changed_mix();
      }
@@ -713,7 +732,7 @@ index 30744f7..bcce6c8 100644
  
      // 1. Expand pending preview/commit/restore action once required item defs are loaded,
      //    re-apply pinned mix-and-match Mandy/Vicki pieces when native wardrobe tabs rebuild the ped,
-@@ -3168,15 +3264,23 @@ fn work(now: u64) {
+@@ -3168,15 +3272,23 @@ fn work(now: u64) {
              let due = st.reapply_pins_at.unwrap_or(now);
              if now >= due && now.saturating_sub(st.last_reapply_ms) >= 200 {
                  let p_cur = worn(ped);
@@ -741,7 +760,7 @@ index 30744f7..bcce6c8 100644
                      let elapsed = now.saturating_sub(st.restore_since_ms);
                      if !all_ready && elapsed < 15_000 {
                          if !st.restore_pack_asked || elapsed % 2000 < 350 {
-@@ -3187,6 +3291,11 @@ fn work(now: u64) {
+@@ -3187,6 +3299,11 @@ fn work(now: u64) {
                          more_work = true;
                      } else {
                          st.reapply_pins_at = None;
@@ -753,7 +772,7 @@ index 30744f7..bcce6c8 100644
                          update_native_baseline(&mut st, &p_cur);
                          let steps = build_pin_steps(ped, &st.pins, NativeTab::Unknown);
                          if !steps.is_empty() && st.restore_attempts < 6 {
-@@ -3207,10 +3316,11 @@ fn work(now: u64) {
+@@ -3207,10 +3324,11 @@ fn work(now: u64) {
                              st.last_restored_ped = ped;
                              RESTORE_PENDING.store(false, Ordering::Release);
                              wlog(format!(
@@ -767,7 +786,7 @@ index 30744f7..bcce6c8 100644
                      }
                  }
              } else {
-@@ -3335,7 +3445,7 @@ pub fn install(base: usize) {
+@@ -3335,7 +3453,7 @@ pub fn install(base: usize) {
          group: "Undress",
          key: "wardrobe.mv_tab",
          label: "Mandy & Vicki Wardrobe Tab",
@@ -776,7 +795,7 @@ index 30744f7..bcce6c8 100644
          get: || MV_TAB_ON.load(Ordering::Relaxed),
          set: |on| {
              MV_TAB_ON.store(on, Ordering::Relaxed);
-@@ -3344,6 +3454,25 @@ pub fn install(base: usize) {
+@@ -3344,6 +3462,25 @@ pub fn install(base: usize) {
              }
          },
      });
@@ -802,7 +821,7 @@ index 30744f7..bcce6c8 100644
      tracing::info!("wardrobe: installed ('Mandy and Vicki' safehouse tab, {} entries)", MV_CATALOG.len());
  }
  
-@@ -3351,6 +3480,19 @@ pub fn install(base: usize) {
+@@ -3351,6 +3488,19 @@ pub fn install(base: usize) {
  mod tests {
      use super::*;
  
@@ -822,6 +841,58 @@ index 30744f7..bcce6c8 100644
      #[test]
      fn pins_ini_roundtrip_preserves_other_characters() {
          let mandy_pins = vec![
+diff --git a/mods/undress-wardrobe/src/wardrobe/preview.rs b/mods/undress-wardrobe/src/wardrobe/preview.rs
+index d7d2145..def64af 100644
+--- a/mods/undress-wardrobe/src/wardrobe/preview.rs
++++ b/mods/undress-wardrobe/src/wardrobe/preview.rs
+@@ -51,7 +51,7 @@ pub unsafe extern "C" fn bbc_wardrobe_preview_v1(
+             slot,
+         })
+         .collect();
+-    let steps = plan_pin_steps(&cur, &pins, tab, item_def_exists);
++    let steps = plan_pin_steps(active_female_key(), &cur, &pins, tab, item_def_exists);
+     if steps.len() > capacity {
+         return 0;
+     }
+@@ -84,19 +84,35 @@ mod tests {
+                 variant: 0x0ca9532a,
+             },
+         ];
+-        let steps = plan_pin_steps(&current, &pins, NativeTab::Bottoms, |_| true);
++        let steps = plan_pin_steps("lucia", &current, &pins, NativeTab::Bottoms, |_| true);
+         assert!(steps.iter().any(|s| s.add && s.item == 0x662d9bf7));
+         assert!(
+             !steps
+                 .iter()
+                 .any(|s| s.item == 0x191c995c || s.item == 0xda92f3d7)
+         );
+-        assert!(plan_pin_steps(&current, &pins, NativeTab::Bottoms, |_| false).is_empty());
+-        let steps = plan_pin_steps(&current, &pins, NativeTab::Tops, |_| true);
++        assert!(plan_pin_steps("lucia", &current, &pins, NativeTab::Bottoms, |_| false).is_empty());
++        let steps = plan_pin_steps("lucia", &current, &pins, NativeTab::Tops, |_| true);
+         assert!(!steps.iter().any(|s| s.item == 0x662d9bf7));
+         assert!(steps.iter().any(|s| s.add && s.item == 0x191c995c));
+     }
+ 
++    #[test]
++    fn briana_preview_waits_for_exact_identity() {
++        let pins = parse_pins_ini(
++            "[briana]\npin = bra|0|662d9bf7:44e21c90:a997270c\n",
++            "briana",
++        );
++        let wearing = [0x711c_e662, 0x806b_7d17, 0x2d33_8191].map(|item| WornPiece {
++            item,
++            variant: BASE_VARIANT,
++            slot: 0,
++        });
++        assert!(plan_pin_steps("briana", &wearing[..2], &pins, NativeTab::Bottoms, |_| true).is_empty());
++        assert!(plan_pin_steps("briana", &wearing, &pins, NativeTab::Bottoms, |_| true)
++            .iter().any(|s| s.add && s.item == 0x662d9bf7));
++    }
++
+     #[test]
+     fn never_pin_over_an_outfit_or_an_unidentified_row() {
+         for tab in [NativeTab::Unknown, NativeTab::OnePieces, NativeTab::Outfits] {
 diff --git a/src/pause_entries.rs b/src/pause_entries.rs
 index 1522c66..d92c1bc 100644
 --- a/src/pause_entries.rs
