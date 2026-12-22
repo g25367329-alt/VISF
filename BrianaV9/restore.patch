@@ -1,0 +1,327 @@
+diff --git a/mods/undress-wardrobe/src/wardrobe.rs b/mods/undress-wardrobe/src/wardrobe.rs
+index 9a14198..e90f0a5 100644
+--- a/mods/undress-wardrobe/src/wardrobe.rs
++++ b/mods/undress-wardrobe/src/wardrobe.rs
+@@ -809,6 +809,9 @@ struct WardrobeState {
+     mv_tab_idx: u32,
+     wardrobe_root_ms: u64,
+     wardrobe_exit_ms: u64,
++    briana_edited: bool,
++    briana_capture: Option<(u64, u64, Vec<(u32,u32,u32)>)>,
++    restore_verified: u8,
+     committed_worn: Vec<WornPiece>,
+     native_baseline: Vec<WornPiece>,
+     pins: Vec<Pin>,
+@@ -870,6 +873,9 @@ static STATE: Mutex<WardrobeState> = Mutex::new(WardrobeState {
+     mv_tab_idx: u32::MAX,
+     wardrobe_root_ms: 0,
+     wardrobe_exit_ms: 0,
++    briana_edited: false,
++    briana_capture: None,
++    restore_verified: 0,
+     committed_worn: Vec::new(),
+     native_baseline: Vec::new(),
+     pins: Vec::new(),
+@@ -1192,8 +1198,11 @@ fn arm_saved_pins_for_active_character(reason: &str) {
+         st.restore_needed = has_pins;
+         st.restore_since_ms = now;
+         st.restore_attempts = 0;
++        st.restore_verified = 0;
+         st.restore_pack_asked = false;
+         st.last_restored_ped = 0;
++        st.briana_edited = false;
++        st.briana_capture = None;
+         if reason == "session start" {
+             st.in_wardrobe = false;
+             st.on_mv_tab = false;
+@@ -1238,6 +1247,9 @@ pub(crate) fn on_briana_native_look() {
+         st.pending = None;
+         st.reapply_pins_at = None;
+         st.restore_needed = false;
++        st.briana_capture = None;
++        st.briana_edited = false;
++        st.restore_verified = 0;
+         st.native_baseline.clear();
+         st.committed_worn.clear();
+     }
+@@ -1265,6 +1277,16 @@ fn validate_briana_pin(pin: &Pin) -> bool {
+         && pin.pieces.iter().all(|&(i, v, s)| i != 0 && v != 0 && FULL_OUTFIT_STRIP.contains(&s))
+ }
+ 
++fn briana_snapshot(cur: &[WornPiece]) -> Option<Pin> {
++    if !briana_identity(cur) { return None; }
++    let mut pieces: Vec<_> = cur.iter().filter(|w| FULL_OUTFIT_STRIP.contains(&w.slot))
++        .map(|w| (w.item, w.variant, w.slot)).collect();
++    pieces.sort_unstable();
++    pieces.dedup();
++    let pin = Pin { pieces, strip_slots: FULL_OUTFIT_STRIP, baseline_native: Vec::new(), topless: false };
++    validate_briana_pin(&pin).then_some(pin)
++}
++
+ fn queue_briana_slot(save: bool) {
+     if active_female_key() != "briana" { return; }
+     *BRIANA_JOB.lock().unwrap_or_else(|e| e.into_inner()) = Some((save, BRIANA_SLOT.load(Ordering::Relaxed)));
+@@ -1281,13 +1303,7 @@ fn handle_briana_slot(ped: usize, now: u64) {
+     }
+     let Some(path) = briana_slot_path(slot) else { return };
+     if save {
+-        let pin = Pin {
+-            pieces: cur.iter().filter(|w| FULL_OUTFIT_STRIP.contains(&w.slot)).map(|w| (w.item, w.variant, w.slot)).collect(),
+-            strip_slots: FULL_OUTFIT_STRIP,
+-            baseline_native: Vec::new(),
+-            topless: false,
+-        };
+-        if !validate_briana_pin(&pin) { wlog("Briana outfit slot refused: empty or invalid snapshot".into()); return; }
++        let Some(pin) = briana_snapshot(&cur) else { wlog("Briana outfit slot refused: empty or invalid snapshot".into()); return; };
+         let line = serialize_pin_line(&pin).unwrap_or_default();
+         match std::fs::write(&path, format!("[briana]\n{line}\n")) {
+             Ok(()) => wlog(format!("Briana outfit slot {} saved: {} pieces", slot + 1, pin.pieces.len())),
+@@ -1301,7 +1317,10 @@ fn handle_briana_slot(ped: usize, now: u64) {
+             return;
+         }
+         // Replace only Briana's active wardrobe pins; existing restoration waits for streamed assets.
+-        save_pins_to_disk("briana", &pins);
++        if !save_pins_to_disk("briana", &pins) {
++            wlog("Briana outfit slot load refused: cannot update active pins".into());
++            return;
++        }
+         arm_saved_pins_for_active_character("Briana outfit slot");
+         crate::undress::clear_taken_for_slots(FULL_OUTFIT_STRIP);
+         wlog(format!("Briana outfit slot {} load queued", slot + 1));
+@@ -1367,10 +1386,11 @@ pub(crate) fn note_lucia_ped(ped: usize, caller_rva: u64) {
+                     st.restore_needed = true;
+                     st.restore_since_ms = now;
+                     st.restore_attempts = 0;
++                    st.restore_verified = 0;
+                     st.restore_pack_asked = false;
+                     RESTORE_PENDING.store(true, Ordering::Release);
+                 }
+-                if st.restore_needed {
++                if st.restore_needed && !(active_female_key() == "briana" && st.briana_edited) {
+                     let due = now.saturating_add(320).max(st.last_apply_done_ms.saturating_add(450));
+                     st.reapply_pins_at = Some(due);
+                     HAS_WORK.store(true, Ordering::Release);
+@@ -2486,6 +2506,8 @@ unsafe extern "win64" fn hook_cat_subcats(catalog: u32, path_arr: usize, flags:
+                 let mut st = STATE.lock().unwrap_or_else(|e| e.into_inner());
+                 let opening = !st.in_wardrobe || st.wardrobe_exit_ms != 0;
+                 if opening {
++                    st.briana_capture = None;
++                    st.briana_edited = false;
+                     st.selection = None;
+                     st.outfit_select_ms = None;
+                     if is_female && tab_enabled && !st.pins.is_empty() {
+@@ -2621,6 +2643,15 @@ unsafe extern "win64" fn hook_ui_push_event(mgr: usize, channel: u32, ev_ptr: *c
+     if channel == CHAN_SHOP_MENU {
+         SHOP_ACTIVE_UNTIL.store((ms() as u64).saturating_add(1500), Ordering::Relaxed);
+         if let Some(ev) = read::<[u32; 6]>(ev_ptr as usize) {
++            let explicit_select = (ev[0] == EV_ITEM_SELECTED && ev[2] == 0)
++                || (matches!(ev[0], EV_SCREEN_HOTKEY | EV_HOTKEY_ACTION)
++                    && (is_select_hk(ev[1]) || is_select_hk(ev[2])));
++            if explicit_select && active_female_key() == "briana"
++                && player_ped().is_some_and(on_lucias_model) {
++                let mut st = STATE.lock().unwrap_or_else(|e| e.into_inner());
++                st.briana_edited = true;
++                st.briana_capture = None;
++            }
+             // Note wardrobe Exit globally (on any tab) so `in_wardrobe` auto-expires shortly after
+             // closing the wardrobe, keeping freeroam and cutscenes completely untouched.
+             if (ev[0] == EV_ITEM_SELECTED && is_exit_hk(ev[2]))
+@@ -2628,7 +2659,7 @@ unsafe extern "win64" fn hook_ui_push_event(mgr: usize, channel: u32, ev_ptr: *c
+                     && (is_exit_hk(ev[1]) || is_exit_hk(ev[2])))
+             {
+                 let mut st = STATE.lock().unwrap_or_else(|e| e.into_inner());
+-                if st.in_wardrobe {
++                if st.in_wardrobe || (active_female_key() == "briana" && st.briana_edited) {
+                     if !st.selection.as_ref().is_some_and(|s| s.applied) {
+                         st.selection = None;
+                         st.outfit_select_ms = None;
+@@ -2930,6 +2961,7 @@ pub(crate) fn tick() {
+     LAST_TICK.store(now, Ordering::Relaxed);
+     if !has_work && restore_pending {
+         if !player_ped().is_some_and(on_lucias_model) {
++            pause_briana_restore(now);
+             return;
+         }
+         HAS_WORK.store(true, Ordering::Release);
+@@ -3025,9 +3057,21 @@ fn plan_pin_steps(
+ mod preview;
+ mod toggle;
+ 
++fn pause_briana_restore(now: u64) {
++    if active_female_key() == "briana" {
++        if let Ok(mut st) = STATE.try_lock() {
++            if st.restore_needed {
++                st.restore_since_ms = now;
++                st.restore_verified = 0;
++            }
++        }
++    }
++}
++
+ fn work(now: u64) {
+     let edit = EDIT_REQUESTED.swap(false, Ordering::AcqRel);
+     let Some(ped) = player_ped() else {
++        pause_briana_restore(now);
+         HAS_WORK.store(false, Ordering::Relaxed);
+         return;
+     };
+@@ -3039,6 +3083,11 @@ fn work(now: u64) {
+         st.pending = None;
+         st.reapply_pins_at = None;
+         st.queue.clear();
++        if st.restore_needed { st.restore_since_ms = now; st.restore_verified = 0; }
++        st.briana_edited = false;
++        st.briana_capture = None;
++        st.in_wardrobe = false;
++        st.wardrobe_exit_ms = 0;
+         // Keep `st.pins` and `st.restore_needed` / `RESTORE_PENDING` intact so switching from
+         // Jason back to Lucia/Mandy/Vicki restores saved outfits immediately.
+         HAS_WORK.store(false, Ordering::Relaxed);
+@@ -3065,10 +3114,14 @@ fn work(now: u64) {
+             if now.saturating_sub(st.wardrobe_exit_ms) > 3000 {
+                 st.in_wardrobe = false;
+                 st.wardrobe_exit_ms = 0;
+-                st.reapply_pins_at = None;
+-                st.restore_needed = false;
+-                RESTORE_PENDING.store(false, Ordering::Release);
+-                st.last_restored_ped = ped;
++                if active_female_key() == "briana" && st.briana_edited {
++                    st.briana_capture = Some((now, now, Vec::new()));
++                } else if active_female_key() != "briana" {
++                    st.reapply_pins_at = None;
++                    st.restore_needed = false;
++                    RESTORE_PENDING.store(false, Ordering::Release);
++                    st.last_restored_ped = ped;
++                }
+             } else {
+                 more_work = true;
+             }
+@@ -3268,14 +3321,18 @@ fn work(now: u64) {
+         // Session-start / save-load / character-swap restore: once the game finishes dressing
+         // Lucia/Mandy/Vicki and the needed Mandy/Vicki clothing packs have streamed into the item
+         // store, atomically re-apply persisted pins on top of the loaded vanilla clothes.
+-        if !st.in_wardrobe && st.restore_needed && !st.pins.is_empty() {
++        if !st.in_wardrobe && st.restore_needed && !st.pins.is_empty()
++            && now >= SHOP_ACTIVE_UNTIL.load(Ordering::Relaxed)
++            && !(active_female_key() == "briana" && st.briana_edited) {
+             let due = st.reapply_pins_at.unwrap_or(now);
+             if now >= due && now.saturating_sub(st.last_reapply_ms) >= 200 {
+                 let p_cur = worn(ped);
+                 if p_cur.is_empty() || (active_female_key() == "briana" && !briana_identity(&p_cur)) {
++                    st.restore_verified = 0;
+                     // Wait for the game to finish putting the initial outfit on the ped.
+-                    if active_female_key() == "briana" && now.saturating_sub(st.restore_since_ms) >= 15_000 {
++                    if active_female_key() == "briana" && now.saturating_sub(st.restore_since_ms) >= 60_000 {
+                         st.restore_needed = false;
++                        st.reapply_pins_at = None;
+                         RESTORE_PENDING.store(false, Ordering::Release);
+                         wlog("Briana outfit restore failed: identity did not settle".into());
+                     } else {
+@@ -3290,7 +3347,7 @@ fn work(now: u64) {
+                             if active_female_key() == "briana" { item_def_matches_slot(item, slot) } else { item_def_exists(item) }
+                         }));
+                     let elapsed = now.saturating_sub(st.restore_since_ms);
+-                    if !all_ready && elapsed < 15_000 {
++                    if !all_ready && elapsed < if active_female_key() == "briana" { 60_000 } else { 15_000 } {
+                         if !st.restore_pack_asked || elapsed % 2000 < 350 {
+                             request_packs_for_pins(&st.pins);
+                             st.restore_pack_asked = true;
+@@ -3308,6 +3365,7 @@ fn work(now: u64) {
+                         let steps = build_pin_steps(ped, &st.pins, NativeTab::Unknown);
+                         if !steps.is_empty() && st.restore_attempts < 6 {
+                             st.restore_attempts += 1;
++                            st.restore_verified = 0;
+                             st.last_reapply_ms = now;
+                             st.queue.push_back((ped, steps));
+                             // Schedule one follow-up verification in case a late post-spawn
+@@ -3318,6 +3376,10 @@ fn work(now: u64) {
+                                 "restoring saved pins onto ped={ped:#x} (attempt {}/6, all_ready={all_ready})",
+                                 st.restore_attempts
+                             ));
++                        } else if active_female_key() == "briana" && steps.is_empty() && all_ready && st.restore_verified < 3 {
++                            st.restore_verified += 1;
++                            st.reapply_pins_at = Some(now.saturating_add(1000));
++                            more_work = true;
+                         } else {
+                             // Either all pinned pieces are already worn cleanly or we hit the retry cap.
+                             st.restore_needed = false;
+@@ -3339,6 +3401,38 @@ fn work(now: u64) {
+             RESTORE_PENDING.store(false, Ordering::Release);
+         }
+ 
++        if let Some((started, stable_since, previous)) = st.briana_capture.take() {
++            if active_female_key() == "briana" && now.saturating_sub(started) < 12_000 {
++                if !st.in_wardrobe && now >= SHOP_ACTIVE_UNTIL.load(Ordering::Relaxed)
++                    && st.pending.is_none() && st.queue.is_empty() && !st.preview_dirty
++                    && now.saturating_sub(st.last_apply_done_ms) >= 900
++                {
++                    if let Some(pin) = briana_snapshot(&worn(ped)) {
++                        if previous == pin.pieces && now.saturating_sub(stable_since) >= 1200
++                            && pin.pieces.iter().all(|&(i, _, slot)| item_def_matches_slot(i, slot)) {
++                            st.pins = vec![pin];
++                            st.native_baseline.clear();
++                            st.restore_needed = false;
++                            st.restore_verified = 0;
++                            st.last_restored_ped = ped;
++                            st.reapply_pins_at = None;
++                            st.briana_edited = false;
++                            RESTORE_PENDING.store(false, Ordering::Release);
++                            save_pins_after = Some(("briana", st.pins.clone()));
++                            wlog("Briana auto outfit: confirmed after shop/wardrobe exit".into());
++                        } else {
++                            let stable_since = if previous == pin.pieces { stable_since } else { now };
++                            st.briana_capture = Some((started, stable_since, pin.pieces));
++                        }
++                    } else { st.briana_capture = Some((started, now, Vec::new())); }
++                } else { st.briana_capture = Some((started, now, Vec::new())); }
++            } else {
++                st.briana_edited = false;
++                wlog("Briana auto outfit: capture expired; previous saved outfit retained".into());
++            }
++            more_work |= st.briana_capture.is_some();
++        }
++
+         // 2. Submit all queued per-ped atomic clothing requests (70 ms cooldown so rapid scrolling coalesces).
+         if !st.queue.is_empty() && now.saturating_sub(LAST_BURST.load(Ordering::Relaxed)) >= 70 {
+             LAST_BURST.store(now, Ordering::Relaxed);
+@@ -3488,6 +3582,18 @@ pub fn install(base: usize) {
+ mod tests {
+     use super::*;
+ 
++    #[test]
++    fn briana_auto_snapshot_keeps_variants_and_rejects_wrong_identity() {
++        let shoe = WornPiece { item: 0x1234, variant: 0xa3012, slot: SLOT_SHOES };
++        assert!(briana_snapshot(&[shoe]).is_none());
++        let mut worn: Vec<_> = [0x711c_e662, 0x806b_7d17, 0x2d33_8191].iter()
++            .map(|&item| WornPiece { item, variant: BASE_VARIANT, slot: 0 }).collect();
++        worn.push(shoe);
++        worn.push(shoe);
++        let snap = briana_snapshot(&worn).unwrap();
++        assert_eq!(snap.pieces, vec![(shoe.item, shoe.variant, shoe.slot)]);
++    }
++
+     #[test]
+     fn briana_outfit_slot_rejects_body_and_roundtrips_clothes() {
+         let mut pin = Pin {
+diff --git a/payload/src/lib.rs b/payload/src/lib.rs
+index 35e0e97..c4b4844 100644
+--- a/payload/src/lib.rs
++++ b/payload/src/lib.rs
+@@ -160,7 +160,7 @@ fn init_logging() {
+         .unwrap_or_else(|| PathBuf::from("."))
+         .join("logs");
+     let _ = std::fs::create_dir_all(&log_dir);
+-    let log_path = log_dir.join("bbc-mods.log");
++    let log_path = log_dir.join("visf.log");
+     if let Ok(file) = OpenOptions::new().create(true).write(true).truncate(true).open(&log_path) {
+         let _ = tracing_subscriber::fmt()
+             .with_ansi(false)
+@@ -177,7 +177,7 @@ pub extern "C" fn bbc_mod_init(base: usize, tls_index: u32) {
+     INIT_ONCE.call_once(|| {
+         init_logging();
+         tracing::info!(
+-            "bbc_mods.dll v{} initializing (base={base:#x}, tls_index={tls_index})",
++            "Briana Complete v9 | VISF 0.1.25 | BBC host v{} initializing (base={base:#x}, tls_index={tls_index})",
+             env!("CARGO_PKG_VERSION")
+         );
+         bbc_mods::host::set_detour(detour_bridge);

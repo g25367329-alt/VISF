@@ -1,0 +1,75 @@
+name: Briana Complete v9 for VISF 0.1.25
+on:
+  push:
+    branches: [briana-complete-public-v8]
+    paths:
+      - '.github/workflows/briana-visf-0125.yml'
+      - 'BrianaV9/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: fxceless/bbc-mods
+          ref: c3676311df1e22b8a748a6c520f4ba52953b8de3
+          path: upstream
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: fxceless/VISF
+          ref: 0cc2b84e7786a29900968e08cdf11bfa5c71e434
+          path: standalone
+          persist-credentials: false
+      - name: Apply Briana and verify standalone VISF source identity
+        shell: bash
+        working-directory: upstream
+        run: |
+          set -euo pipefail
+          git -C .. show HEAD:patches/briana-bbc-0.7.66.patch > ../patches/briana-bbc-0.7.66.patch
+          echo 'b3e41431412fba5ee13e606d0313bf220aa34f10ff30ec9294db80bf77e3597f  ../patches/briana-bbc-0.7.66.patch' | sha256sum -c
+          git apply --check ../patches/briana-bbc-0.7.66.patch
+          git apply --index ../patches/briana-bbc-0.7.66.patch
+          git -C .. show HEAD:BrianaV9/restore.patch > ../BrianaV9/restore.patch
+          echo '08e8513fd7f37b9481914c362163abc87dea9364d3477489d590eb464d5903ea  ../BrianaV9/restore.patch' | sha256sum -c
+          git apply --check ../BrianaV9/restore.patch
+          git apply --index ../BrianaV9/restore.patch
+          git diff --cached --check
+          git diff --cached --exit-code -- mods/intimacy mods/undress-wardrobe/src/wardrobe/saved_outfits.rs mods/undress-wardrobe/src/wardrobe/wear_retry.rs
+          # Only these two files differ between the paired and standalone VISF crates.
+          git -C ../standalone archive HEAD mods/intimacy/Cargo.toml mods/intimacy/src/fappages.rs | tar -xf -
+          git add mods/intimacy/Cargo.toml mods/intimacy/src/fappages.rs
+          staged=$(git write-tree)
+          for part in src assets Cargo.toml; do
+            test "$(git rev-parse "$staged:mods/intimacy/$part")" = "$(git -C ../standalone rev-parse "HEAD:mods/intimacy/$part")"
+          done
+          echo "Verified VISF 0.1.25 source, manifest and assets against standalone tag"
+          git diff --cached --binary > ../BrianaV9/Briana-Complete-v9.patch
+          git apply --reverse --check ../BrianaV9/Briana-Complete-v9.patch
+      - name: Test and build Windows x64 release
+        shell: pwsh
+        working-directory: upstream
+        env:
+          CARGO_TARGET_DIR: ${{ runner.temp }}/briana-target
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          rustup toolchain install 1.100.1 --profile minimal
+          foreach ($manifest in @('Cargo.toml','mods/undress-wardrobe/Cargo.toml','mods/salon-plus/Cargo.toml','mods/intimacy/Cargo.toml','payload/Cargo.toml')) {
+            cargo +1.100.1 test --target x86_64-pc-windows-msvc --lib --manifest-path $manifest
+          }
+          cargo +1.100.1 build --release --target x86_64-pc-windows-msvc --manifest-path payload/Cargo.toml
+          cargo +1.100.1 build --release --target x86_64-pc-windows-msvc --manifest-path mods/salon-plus/Cargo.toml
+          python ../BrianaV9/package.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Briana-Complete-v9-VISF-0.1.25-Windows-x64
+          path: dist/*
+          if-no-files-found: error
